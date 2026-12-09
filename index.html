@@ -105,7 +105,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .modal{position:fixed;inset:0;background:rgba(5,3,20,.7);display:none;place-items:center;padding:1rem;z-index:20}
 .modal.on{display:grid}
 .box{width:min(560px,100%);max-height:86vh;overflow:auto;padding:1.4rem}
-.urow{display:flex;align-items:center;gap:.6rem;padding:.55rem 0;border-bottom:1px solid var(--line)}
+.urow{flex-wrap:wrap;display:flex;align-items:center;gap:.6rem;padding:.55rem 0;border-bottom:1px solid var(--line)}
 .urow span{flex:1}
 .tg{width:44px;height:24px;border-radius:99px;background:rgba(255,255,255,.15);position:relative;transition:.25s;flex:none}
 .tg::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.25s}
@@ -164,9 +164,10 @@ aside .logo,.me .dev,.me .who{display:none}
 </section>
 <section id="pending">
   <div class="card glass">
-    <h1 class="logo">⏳ Almost there</h1>
+    <h1 class="logo" id="ptitle">⏳ Almost there</h1>
     <p class="sub" id="pwho"></p>
-    <p class="sub">Your account is waiting for a teacher to approve it. This page updates by itself.</p>
+    <p id="pcount" style="font-size:1.35rem;font-weight:800;color:var(--bad);margin:0 0 1rem"></p>
+    <p class="sub" id="pmsg">Your account is waiting for a teacher to approve it. This page updates by itself.</p>
     <button class="btn" id="pchk" style="width:100%;margin-bottom:.6rem">Check again</button>
     <button class="ghost" id="pout" style="width:100%">Log out</button>
   </div>
@@ -327,9 +328,18 @@ async function enter(){
   if(error)throw error;
   if(!data){await db.auth.signOut();throw new Error("Your account was removed. Ask your teacher.")}
   me=data;$("#login").style.display="none";
-  if(!me.approved){$("#pwho").textContent=`${me.name} · Class ${me.class}`;$("#pending").style.display="grid";
-    clearInterval(poll);poll=setInterval(checkApproved,10000);return}
+  if(isBlocked(me)){const f=forever(me);
+    showWait(f?"🚫 Banned permanently":"⏳ Temporarily banned",me,f?"An admin has banned your account permanently, so you can no longer use StudySpace. Contact your teacher if you think this is a mistake.":"An admin has temporarily banned your account. You can use StudySpace again on "+new Date(me.blocked_until).toLocaleString([],{dateStyle:"full",timeStyle:"short"})+".");
+    if(!f){const pc=$("#pcount"),tick=()=>{const l=new Date(me.blocked_until)-new Date();if(l<=0){clearInterval(cd);checkApproved();return}pc.textContent="Time left: "+fmtLeft(l)};tick();cd=setInterval(tick,1000)}
+    return}
+  if(!me.approved){showWait("⏳ Almost there",me,"Your account is waiting for a teacher to approve it. This page updates by itself.");return}
   clearInterval(poll);$("#pending").style.display="none";start()}
+const isBlocked=u=>!!u?.blocked_until&&new Date(u.blocked_until)>new Date();
+const forever=u=>new Date(u.blocked_until).getFullYear()>=9000;
+let cd=null;
+const fmtLeft=ms=>{let s=Math.max(0,Math.floor(ms/1000));const d=Math.floor(s/86400);s%=86400;const h=Math.floor(s/3600);s%=3600;const m=Math.floor(s/60);s%=60;return(d?d+"d ":"")+(d||h?h+"h ":"")+m+"m "+s+"s"};
+function showWait(title,u,msg){clearInterval(cd);$("#pcount").textContent="";$("#ptitle").textContent=title;$("#pwho").textContent=`${u.name} · Class ${u.class}`;$("#pmsg").textContent=msg;
+  $("#app").style.display="none";$("#login").style.display="none";$("#pending").style.display="grid";clearInterval(poll);poll=setInterval(checkApproved,10000)}
 async function checkApproved(){try{await enter()}catch(e){clearInterval(poll);logout()}}
 $("#pchk").onclick=()=>checkApproved();
 async function boot(){try{const {data:{session}}=await db.auth.getSession();if(session)await enter()}catch(e){fail("Could not restore your session",e)}}
@@ -353,7 +363,7 @@ async function loadMsgs(){const {data,error}=await db.from("messages").select("*
 async function loadUsers(){const {data,error}=await db.from("users").select("*").order("created_at");if(error)return fail("Could not load members",error);users=data;
   const m=users.find(u=>u.id===me.id);
   if(!m){toast("Your account was removed.","err");return setTimeout(logout,1200)}
-  me=m;paintWho();$("#dbg").hidden=!isAdmin();$("#clsel").hidden=!isMod();
+  me=m;if(isBlocked(me)){if(chan)db.removeChannel(chan);return enter()}paintWho();$("#dbg").hidden=!isAdmin();$("#clsel").hidden=!isMod();
   renderMembers();if($("#admin").classList.contains("on"))renderAdmin()}
 const pub=p=>db.storage.from(BUCKET).getPublicUrl(p).data.publicUrl;
 
@@ -421,19 +431,27 @@ $$(".tab").forEach(b=>b.onclick=()=>{$$(".tab,.pane").forEach(x=>x.classList.rem
 /* admin panel (only for admins; real checks are enforced by the database) */
 function openDebug(){if(!isAdmin())return toast("Admins only.","err");renderAdmin();$("#admin").classList.add("on")}
 function renderAdmin(){
-  $("#ulist").innerHTML=users.map(u=>{const s=u.id===me.id?"disabled":"";return`<div class="urow"><span><b>${esc(u.name)}</b> <span class="badge Student">${esc(u.class)}</span>${badge(u.role,u.is_admin)}${u.approved?"":' <span class="badge" style="background:#ffb347;color:#2a1b00">Pending</span>'}</span>
+  $("#ulist").innerHTML=users.map(u=>{const s=u.id===me.id?"disabled":"";return`<div class="urow"><span><b>${esc(u.name)}</b> <span class="badge Student">${esc(u.class)}</span>${badge(u.role,u.is_admin)}${u.approved?"":' <span class="badge" style="background:#ffb347;color:#2a1b00">Pending</span>'}${isBlocked(u)?` <span class="badge" style="background:var(--bad);color:#fff">Blocked${forever(u)?"":" until "+new Date(u.blocked_until).toLocaleDateString()}</span>`:""}</span>
     <button class="ghost" data-tch="${u.id}" ${s}>${u.role==="Teacher"?"Make Student":"Make Teacher"}</button>
+    ${isBlocked(u)?`<button class="ghost" data-unb="${u.id}">Unblock</button>`:`<button class="ghost bad" data-blk="${u.id}" ${s||u.is_admin?"disabled":""}>Block</button>`}
     <button class="tg ${u.is_admin?"on":""}" data-adm="${u.id}" title="Admin" aria-label="Toggle admin for ${esc(u.name)}" ${s}></button>
-    <button class="ghost bad" data-rem="${u.id}" title="Remove account" ${s}>✕</button></div>`}).join("")}
+    <button class="ghost bad" data-rem="${u.id}" title="Delete account permanently" ${s}>✕</button></div>`}).join("")}
 $("#ulist").onclick=async e=>{
-  const t=e.target.closest("[data-tch]"),a=e.target.closest("[data-adm]"),r=e.target.closest("[data-rem]");
+  const t=e.target.closest("[data-tch]"),a=e.target.closest("[data-adm]"),r=e.target.closest("[data-rem]"),b=e.target.closest("[data-blk]"),ub=e.target.closest("[data-unb]");
   try{
     if(t){const u=users.find(x=>x.id===t.dataset.tch),role=u.role==="Teacher"?"Student":"Teacher";
       const {error}=await db.from("users").update({role,approved:true}).eq("id",u.id);if(error)throw error;toast(`${u.name} is now a ${role}`,"ok")}
     else if(a){const u=users.find(x=>x.id===a.dataset.adm);
       const {error}=await db.from("users").update({is_admin:!u.is_admin,approved:true}).eq("id",u.id);if(error)throw error;toast(`${u.name}: admin ${u.is_admin?"removed":"granted"}`,"ok")}
-    else if(r){const u=users.find(x=>x.id===r.dataset.rem);if(!confirm(`Remove ${u.name}'s account and messages?`))return;
+    else if(r){const u=users.find(x=>x.id===r.dataset.rem);if(!confirm(`Permanently DELETE ${u.name}\'s account and all their messages? (Use Block instead to keep it.)`))return;
       const {error}=await db.rpc("remove_user",{uid:u.id});if(error)throw error;toast("Account removed","ok")}
+    else if(b){const u=users.find(x=>x.id===b.dataset.blk);
+      const d=prompt(`Block ${u.name}.\nHow many days? Enter 0 to block permanently.`,"7");if(d===null)return;
+      const n=Number(d);if(d.trim()===""||!Number.isFinite(n)||n<0)return toast("Enter a number of days (0 = permanent).","err");
+      const until=n===0?"9999-12-31T00:00:00Z":new Date(Date.now()+n*864e5).toISOString();
+      const {error}=await db.from("users").update({blocked_until:until}).eq("id",u.id);if(error)throw error;toast(`${u.name} blocked ${n===0?"permanently":"for "+n+" day(s)"}`,"ok")}
+    else if(ub){const u=users.find(x=>x.id===ub.dataset.unb);
+      const {error}=await db.from("users").update({blocked_until:null}).eq("id",u.id);if(error)throw error;toast(`${u.name} unblocked`,"ok")}
     else return;
     loadUsers()}catch(err){fail("Could not change that",err)}};
 $("#clear").onclick=async()=>{if(!confirm("Delete ALL messages and files of class "+active+"? This cannot be undone."))return;
