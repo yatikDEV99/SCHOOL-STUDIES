@@ -96,8 +96,6 @@ main{display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .cbtn.on{border-color:var(--a);background:rgba(255,95,168,.14);box-shadow:0 0 22px rgba(255,95,168,.35)}
 textarea{width:100%;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.25);padding:.6rem;font:inherit;font-size:.7rem;word-break:break-all;color:var(--tx)}
 .hint{font-size:.78rem;color:var(--bad);text-align:left;margin:-.4rem 0 .9rem .2rem;min-height:1em}
-.chk{display:flex;gap:.5rem;align-items:flex-start;text-align:left;font-size:.78rem;color:var(--mut);margin-bottom:1rem;line-height:1.4}
-.chk input{margin-top:.15rem}
 #pending{position:fixed;inset:0;display:none;place-items:center;padding:1rem;z-index:5}
 .pend{padding:1rem 1.2rem;border-bottom:1px solid var(--line)}
 select.ghost option{background:#16123a;color:#ece9ff}
@@ -156,15 +154,8 @@ aside .logo,.me .dev,.me .who{display:none}
     <div id="up-only" hidden>
       <span class="lbl">Confirm password</span>
       <input id="pw2" type="password" maxlength="72" placeholder="Type the password again" autocomplete="new-password">
-      <label class="chk"><input type="checkbox" id="real"><span>I confirm this is my real full name. My teacher will check it before adding my account.</span></label>
     </div>
     <p class="hint" id="hint" role="alert"></p>
-    <div id="code" hidden style="text-align:left;margin-bottom:1rem">
-      <b>✅ Your account code is ready</b>
-      <p class="sub" style="margin:.3rem 0 .6rem">Send this line to your teacher. It holds only a scrambled version of your password, never the password itself. Once your teacher adds it to the website you can log in.</p>
-      <textarea id="codetxt" readonly rows="4"></textarea>
-      <button class="ghost" id="copy" style="margin-top:.5rem;width:100%">Copy code</button>
-    </div>
     <button class="btn" id="go" style="width:100%">Log in</button>
     <p class="dev" style="margin-top:1.2rem">Crafted by <b>YATIK</b></p>
   </div>
@@ -174,7 +165,7 @@ aside .logo,.me .dev,.me .who{display:none}
     <h1 class="logo" id="ptitle">⏳ Almost there</h1>
     <p class="sub" id="pwho"></p>
     <p id="pcount" style="font-size:1.35rem;font-weight:800;color:var(--bad);margin:0 0 1rem"></p>
-    <p class="sub" id="pmsg">Your account is waiting for a teacher to approve it. This page updates by itself.</p>
+    <p class="sub" id="pmsg"></p>
     <button class="btn" id="pchk" style="width:100%;margin-bottom:.6rem">Check again</button>
     <button class="ghost" id="pout" style="width:100%">Log out</button>
   </div>
@@ -225,7 +216,7 @@ aside .logo,.me .dev,.me .who{display:none}
   <div class="box glass">
     <div class="hd" style="padding:0 0 .8rem"><h2>Debug / Admin Panel</h2><button class="ghost" id="cl">✕</button></div>
     <h3 style="margin:.4rem 0">Accounts</h3>
-    <p class="sub" style="margin:0 0 .6rem;text-align:left">Press a button to get the updated account line. Then paste it into <b>index.html</b> on GitHub (replace the old line) and commit.</p>
+    <p class="sub" style="margin:0 0 .6rem;text-align:left">Accounts created on the site update instantly. Accounts that are still listed in the ROSTER inside <b>index.html</b> show a line to paste there instead.</p>
     <div id="ulist"></div>
     <div id="helper"></div>
     <h3 style="margin:1rem 0 .5rem">Chat</h3>
@@ -244,10 +235,11 @@ aside .logo,.me .dev,.me .who{display:none}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
-/* ===== ACCOUNTS =====================================================
-   One line per person. Students create their line on the login page
-   (Create account) and send it to you. Paste it here and commit.
-   Format: ["Full Name","6A","Student",0,"salt","hash","ban"],
+/* ===== ADMIN / FIXED ACCOUNTS =======================================
+   Students now sign up on the site themselves (stored in the Supabase
+   "accounts" table, no approval). Keep your own admin account here,
+   because new sign-ups can only ever be Students.
+   Format: ["Full Name","6A","Teacher",1,"salt","hash",""],
      role  = "Student" or "Teacher"      admin = 1 or 0
      ban   = ""  (not blocked)  |  "forever"  |  a date like "2026-12-20T18:00:00+05:30"
    ================================================================= */
@@ -256,7 +248,7 @@ const ROSTER=[
 
 const SUPABASE_URL="https://pucxscmhvnlsyxpsowyh.supabase.co";
 const SUPABASE_ANON_KEY="sb_publishable_ydLTyu-mTq2HlWoVnDcnZg_UaBVhHdJ";
-const BUCKET="shared-files",MAX=50*1024*1024,CLASSES=["6A","6B"],DOMAIN="studyspace.app"; // DOMAIN: any domain; used only to build a hidden login email
+const BUCKET="shared-files",MAX=50*1024*1024,CLASSES=["6A","6B"],DOMAIN="studyspace.app";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -294,8 +286,7 @@ if(!rm){s.y-=s.v;if(s.y<-5){s.y=h+5;s.x=Math.random()*w}}}
 if(!rm)requestAnimationFrame(f)}
 f()})();
 
-/* login */
-/* ---------- accounts (stored in the ROSTER at the top of this file) ---------- */
+/* ---------- accounts ---------- */
 const BADW=/^(test|testing|admin|user|student|teacher|demo|fake|abc|abcd|xyz|asdf|qwerty|name|noname|anonymous|unknown|hello|none|null|idk|lol|bro|dude|hacker|full|first|last|surname|lastname|firstname)$/i;
 const fixName=s=>s.replace(/[‘’]/g,"'").trim().replace(/\s+/g," ").toLowerCase().replace(/(^|[ '-])([a-z])/g,(m,a,b)=>a+b.toUpperCase());
 function nameErr(n){
@@ -308,37 +299,49 @@ const keyOf=(n,c)=>(n+"|"+c).toLowerCase();
 const isBlocked=u=>!!u?.blocked_until&&new Date(u.blocked_until)>new Date();
 const forever=u=>new Date(u.blocked_until).getFullYear()>=9000;
 const banVal=s=>!s?null:s==="forever"?"9999-12-31T00:00:00Z":(isNaN(new Date(s))?null:new Date(s).toISOString());
-const U=ROSTER.map(r=>({id:keyOf(r[0],r[1]),slug:keyOf(r[0],r[1]).replace(/[^a-z0-9]+/g,"-"),name:r[0],class:r[1],role:r[2],is_admin:!!r[3],salt:r[4],hash:r[5],blocked_until:banVal(r[6]),approved:true}));
+/* accounts from the Supabase "accounts" table (never admins) */
+const toU=r=>({id:r.id,slug:r.id.replace(/[^a-z0-9]+/g,"-"),name:r.name,class:r.class,role:r.role,is_admin:false,salt:r.salt,hash:r.hash,blocked_until:r.blocked_until,approved:true,db:true});
+/* accounts from the ROSTER above (can be admins) */
+const ROSTER_U=ROSTER.map(r=>({id:keyOf(r[0],r[1]),slug:keyOf(r[0],r[1]).replace(/[^a-z0-9]+/g,"-"),name:r[0],class:r[1],role:r[2],is_admin:!!r[3],salt:r[4],hash:r[5],blocked_until:banVal(r[6]),approved:true}));
+let U=[...ROSTER_U];
+async function loadAccounts(){
+  const {data,error}=await db.from("accounts").select("*");
+  if(error){fail("Could not load accounts",error);return false}
+  U=[...ROSTER_U,...data.filter(r=>!ROSTER_U.some(x=>x.id===r.id)).map(toU)];users=U;return true}
 const enc=new TextEncoder();
 const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
 const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function hashPw(pw,salt){const k=await crypto.subtle.importKey("raw",enc.encode(pw),"PBKDF2",false,["deriveBits"]);
   return b64(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt,iterations:150000},k,256))}
+
+/* login */
 $$(".seg button").forEach(b=>b.onclick=()=>{mode=b.dataset.m;$$(".seg button").forEach(x=>x.classList.toggle("on",x===b));
-  $("#up-only").hidden=mode!=="up";$("#code").hidden=true;$("#go").textContent=mode==="up"?"Create my account code":"Log in";
+  $("#up-only").hidden=mode!=="up";$("#go").textContent=mode==="up"?"Create account":"Log in";
   $("#pw").autocomplete=mode==="up"?"new-password":"current-password";$("#hint").textContent=""});
 $$(".cbtn").forEach(b=>b.onclick=()=>{cls=b.dataset.c;$$(".cbtn").forEach(x=>x.classList.toggle("on",x===b))});
 $("#go").onclick=async()=>{
-  const n=fixName($("#nm").value),pw=$("#pw").value,h=$("#hint");h.textContent="";$("#code").hidden=true;
+  const n=fixName($("#nm").value),pw=$("#pw").value,h=$("#hint");h.textContent="";
   if(!CLASSES.includes(cls)){h.textContent="Choose class 6A or 6B.";return}
   const e=nameErr(n);if(e){h.textContent=e;return}
   if(pw.length<8){h.textContent="Password must be at least 8 characters.";return}
-  if(mode==="up"){
-    if(pw!==$("#pw2").value){h.textContent="The two passwords don't match.";return}
-    if(!$("#real").checked){h.textContent="Please confirm that this is your real name.";return}}
+  if(mode==="up"&&pw!==$("#pw2").value){h.textContent="The two passwords don't match.";return}
   $("#nm").value=n;$("#go").disabled=true;
   try{
+    await loadAccounts();
     const u=U.find(x=>x.id===keyOf(n,cls));
     if(mode==="up"){
       if(u)h.textContent=`${n} is already registered in ${cls}. Use "Log in".`;
-      else{const salt=crypto.getRandomValues(new Uint8Array(16));
-        $("#codetxt").value=JSON.stringify([n,cls,"Student",0,b64(salt),await hashPw(pw,salt),""])+",";$("#code").hidden=false}}
-    else if(!u)h.textContent=`No account for ${n} in ${cls} yet. Create an account and send the code to your teacher.`;
+      else{
+        const salt=crypto.getRandomValues(new Uint8Array(16));
+        const row={id:keyOf(n,cls),name:n,class:cls,role:"Student",salt:b64(salt),hash:await hashPw(pw,salt)};
+        const {error}=await db.from("accounts").insert(row);
+        if(error)h.textContent=error.code==="23505"?`${n} is already registered in ${cls}. Use "Log in".`:"Could not create account: "+(error.message||"unknown error");
+        else{ls.set("user",row.id);await loadAccounts();await enter()}}}
+    else if(!u)h.textContent=`No account for ${n} in ${cls}. Use "Create account" first.`;
     else if(await hashPw(pw,unb64(u.salt))!==u.hash)h.textContent="Wrong name, class or password.";
     else{ls.set("user",u.id);await enter()}}
   catch(err){h.textContent=err?.message||"Something went wrong."}
   $("#go").disabled=false};
-$("#copy").onclick=async()=>{const t=$("#codetxt");t.select();try{await navigator.clipboard.writeText(t.value)}catch(e){document.execCommand("copy")}toast("Copied. Send it to your teacher.","ok")};
 ["nm","pw","pw2"].forEach(i=>$("#"+i).onkeydown=e=>{if(e.key==="Enter")$("#go").click()});
 const logout=()=>{clearInterval(poll);clearInterval(cd);ls.set("user","");if(chan)db.removeChannel(chan);location.reload()};
 $("#out").onclick=logout;$("#pout").onclick=logout;$("#pchk").onclick=()=>location.reload();
@@ -355,7 +358,7 @@ async function enter(){
     if(!f){const pc=$("#pcount"),tick=()=>{const l=new Date(me.blocked_until)-new Date();if(l<=0){clearInterval(cd);enter();return}pc.textContent="Time left: "+fmtLeft(l)};tick();cd=setInterval(tick,1000)}
     return}
   clearInterval(cd);$("#pending").style.display="none";start()}
-function boot(){if(U.some(u=>u.id===ls.get("user")))enter()}
+async function boot(){await loadAccounts();if(U.some(u=>u.id===ls.get("user")))enter()}
 function paintWho(){$("#who").innerHTML=`<b>${esc(me.name)}</b> ${badge(me.role,me.is_admin)}<span class="badge" style="background:var(--c);color:#07153a">${esc(me.class)}</span>`}
 
 async function start(){
@@ -368,6 +371,8 @@ async function start(){
    .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages"},p=>{if(p.new.class===active&&!msgs.some(m=>m.id===p.new.id)){msgs.push(p.new);render()}})
    .on("postgres_changes",{event:"DELETE",schema:"public",table:"messages"},p=>{msgs=msgs.filter(m=>m.id!==p.old.id);render()})
    .subscribe(s=>{if(s==="CHANNEL_ERROR")toast("Realtime disconnected. Messages may be delayed.","err")});
+  /* keep the member list fresh as new students sign up */
+  poll=setInterval(async()=>{if(await loadAccounts())renderMembers()},30000);
 }
 
 /* data */
@@ -428,10 +433,9 @@ $("#fi").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)re
 $$(".tab").forEach(b=>b.onclick=()=>{$$(".tab,.pane").forEach(x=>x.classList.remove("on"));b.classList.add("on");$("#p-"+b.dataset.t).classList.add("on")});
 
 /* debug / admin */
-/* admin panel: builds the updated account line to paste into index.html on GitHub */
 const banStr=u=>!u.blocked_until?"":forever(u)?"forever":u.blocked_until;
 const lineOf=(u,o={})=>JSON.stringify([u.name,u.class,o.role??u.role,(o.admin??u.is_admin)?1:0,u.salt,u.hash,o.ban??banStr(u)])+",";
-function openDebug(){if(!isAdmin())return toast("Admins only.","err");$("#helper").innerHTML="";renderAdmin();$("#admin").classList.add("on")}
+function openDebug(){if(!isAdmin())return toast("Admins only.","err");$("#helper").innerHTML="";loadAccounts().then(renderAdmin);renderAdmin();$("#admin").classList.add("on")}
 function renderAdmin(){
   $("#ulist").innerHTML=U.length?U.map(u=>`<div class="urow"><span><b>${esc(u.name)}</b> <span class="badge Student">${esc(u.class)}</span>${badge(u.role,u.is_admin)}${isBlocked(u)?` <span class="badge" style="background:var(--bad);color:#fff">Blocked${forever(u)?"":" until "+new Date(u.blocked_until).toLocaleDateString()}</span>`:""}</span>
     ${isBlocked(u)?`<button class="ghost" data-unb="${u.id}">Unblock</button>`:`<button class="ghost bad" data-blk="${u.id}" ${u.is_admin?"disabled":""}>Block</button>`}
@@ -444,22 +448,32 @@ function helper(title,u,line,old){
     <button class="ghost" id="hcopy" style="margin-top:.5rem">Copy</button></div>`;
   $("#hcopy").onclick=async()=>{const t=$("#hl");t.select();try{await navigator.clipboard.writeText(t.value)}catch(e){document.execCommand("copy")}toast("Copied","ok")};
   $("#helper").scrollIntoView({behavior:"smooth",block:"nearest"})}
-$("#ulist").onclick=e=>{
+$("#ulist").onclick=async e=>{
   const g=a=>{const el=e.target.closest("["+a+"]");return el&&U.find(x=>x.id===el.getAttribute(a))};
   let u;
+  /* accounts made on the site are updated directly; ROSTER accounts get a line to paste */
+  const upd=async(f,t,line)=>{if(!u.db)return helper(t,u,line);
+    const {error}=await db.from("accounts").update(f).eq("id",u.id);if(error)return fail("Update failed",error);
+    await loadAccounts();renderAdmin();renderMembers();toast("Done","ok")};
   if(u=g("data-blk")){
     const d=prompt(`Block ${u.name}.\nHow many days? Enter 0 to block permanently.`,"7");if(d===null)return;
     const n=Number(d);if(d.trim()===""||!Number.isFinite(n)||n<0)return toast("Enter a number of days (0 = permanent).","err");
-    helper(n===0?"Block permanently":`Block for ${n} day(s)`,u,lineOf(u,{ban:n===0?"forever":new Date(Date.now()+n*864e5).toISOString()}))}
-  else if(u=g("data-unb"))helper("Unblock",u,lineOf(u,{ban:""}))
-  else if(u=g("data-tch")){const r=u.role==="Teacher"?"Student":"Teacher";helper("Make "+r,u,lineOf(u,{role:r}))}
-  else if(u=g("data-rem"))helper("Delete account (permanent)",u,"",lineOf(u))};
+    const iso=n===0?"9999-12-31T00:00:00Z":new Date(Date.now()+n*864e5).toISOString();
+    upd({blocked_until:iso},n===0?"Block permanently":`Block for ${n} day(s)`,lineOf(u,{ban:n===0?"forever":iso}))}
+  else if(u=g("data-unb"))upd({blocked_until:null},"Unblock",lineOf(u,{ban:""}))
+  else if(u=g("data-tch")){const r=u.role==="Teacher"?"Student":"Teacher";upd({role:r},"Make "+r,lineOf(u,{role:r}))}
+  else if(u=g("data-rem")){
+    if(!u.db)return helper("Delete account (permanent)",u,"",lineOf(u));
+    if(!confirm("Delete the account of "+u.name+"? This cannot be undone."))return;
+    const {error}=await db.from("accounts").delete().eq("id",u.id);if(error)return fail("Delete failed",error);
+    await loadAccounts();renderAdmin();renderMembers();toast("Account deleted","ok")}};
 $("#clear").onclick=async()=>{if(!confirm("Delete ALL messages and files of class "+active+"? This cannot be undone."))return;
   try{const paths=msgs.filter(m=>m.file_path).map(m=>m.file_path);if(paths.length){const r=await db.storage.from(BUCKET).remove(paths);if(r.error)throw r.error}
     const {error}=await db.from("messages").delete().eq("class",active);if(error)throw error;msgs=[];render();toast("Chat cleared","ok")}catch(e){fail("Clear failed",e)}};
 $("#dbg").onclick=openDebug;$("#cl").onclick=()=>$("#admin").classList.remove("on");
 $("#admin").onclick=e=>{if(e.target.id==="admin")e.target.classList.remove("on")};
 addEventListener("keydown",e=>{if(e.ctrlKey&&e.shiftKey&&e.key.toLowerCase()==="d"){e.preventDefault();openDebug()}});
+
 /* phonk player (YouTube IFrame API) */
 const DEF=[{t:"NOCTURNE · arael (new wave & phonk mix)",v:"5gIySrUl5p4"},{t:"Drift Phonk Mix · Lithuanian Phonk",v:"R2_aXRq8Qds"},{t:"BEST Phonk music (playlist)",l:"PLkNxJuECtLXtDyUOXg6s-WUNBprMslM2Y"},{t:"Phonk playlist · Parsons Library",l:"PLU94rco57ZextsRtFgHC_dcqnR0d4GkMm"}];
 let custom=[];try{custom=JSON.parse(localStorage.getItem("phonk")||"[]")}catch(e){}
