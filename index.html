@@ -1,8 +1,73 @@
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script>
-  const SUPABASE_URL = "https://pucxscmhvnlsyxpsowyh.supabase.co";
-  const SUPABASE_ANON_KEY = "sb_publishable_ydLTyu-mTq2HlWoVnDcnZg_UaBVhHdJ";
+-- StudySpace Supabase setup (safe to re-run)
+-- Paste into Supabase > SQL Editor > Run
 
-  const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-  const BUCKET = "shared-files";
-</script>
+create extension if not exists pgcrypto;
+
+create table if not exists public.users (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  role text not null check (role in ('Student','Teacher')),
+  is_admin boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.messages (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references public.users(id) on delete cascade,
+  user_name text not null,
+  role text not null check (role in ('Student','Teacher')),
+  content text,
+  file_path text,
+  file_name text,
+  file_type text,
+  file_size bigint,
+  created_at timestamptz not null default now()
+);
+
+alter table public.users enable row level security;
+alter table public.messages enable row level security;
+
+drop policy if exists "users read"   on public.users;
+drop policy if exists "users insert" on public.users;
+drop policy if exists "users update" on public.users;
+drop policy if exists "msgs read"    on public.messages;
+drop policy if exists "msgs insert"  on public.messages;
+drop policy if exists "msgs delete"  on public.messages;
+
+create policy "users read"   on public.users    for select using (true);
+create policy "users insert" on public.users    for insert with check (true);
+create policy "users update" on public.users    for update using (true);
+create policy "msgs read"    on public.messages for select using (true);
+create policy "msgs insert"  on public.messages for insert with check (true);
+create policy "msgs delete"  on public.messages for delete using (true);
+
+-- Realtime (skips tables already added)
+do $$
+begin
+  if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='messages') then
+    alter publication supabase_realtime add table public.messages;
+  end if;
+  if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='users') then
+    alter publication supabase_realtime add table public.users;
+  end if;
+end
+$$;
+
+alter table public.messages replica identity full;
+
+-- Public bucket, 50 MB limit
+insert into storage.buckets (id, name, public, file_size_limit)
+values ('shared-files','shared-files', true, 52428800)
+on conflict (id) do nothing;
+
+-- Storage policies.
+-- If this part errors with "must be owner of table objects", skip it and add
+-- SELECT, INSERT and DELETE policies for 'shared-files' in
+-- Dashboard > Storage > Policies instead.
+drop policy if exists "files read"   on storage.objects;
+drop policy if exists "files upload" on storage.objects;
+drop policy if exists "files delete" on storage.objects;
+
+create policy "files read"   on storage.objects for select to anon, authenticated using (bucket_id = 'shared-files');
+create policy "files upload" on storage.objects for insert to anon, authenticated with check (bucket_id = 'shared-files');
+create policy "files delete" on storage.objects for delete to anon, authenticated using (bucket_id = 'shared-files');
