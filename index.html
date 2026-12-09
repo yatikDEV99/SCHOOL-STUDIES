@@ -35,8 +35,8 @@ button{cursor:pointer;border:0}
 .card{width:min(420px,100%);padding:2rem;text-align:center}
 .logo{font-size:2.1rem;font-weight:800;background:var(--g);-webkit-background-clip:text;background-clip:text;color:transparent}
 .sub{color:var(--mut);margin:.4rem 0 1.4rem;font-size:.9rem}
-input[type=text]{width:100%;padding:.8rem 1rem;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.25);margin-bottom:1rem;transition:.2s}
-input[type=text]:focus{outline:0;border-color:var(--b);box-shadow:0 0 0 3px rgba(124,107,255,.3)}
+input[type=text],input[type=password]{width:100%;padding:.8rem 1rem;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.25);margin-bottom:1rem;transition:.2s}
+input[type=text]:focus,input[type=password]:focus{outline:0;border-color:var(--b);box-shadow:0 0 0 3px rgba(124,107,255,.3)}
 .roles{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin-bottom:1.1rem}
 .role{padding:.9rem;border-radius:14px;border:1px solid var(--line);background:transparent;transition:.25s}
 .role:hover{transform:translateY(-3px) rotate(-1deg);border-color:var(--c);box-shadow:0 8px 24px rgba(53,224,255,.25)}
@@ -86,6 +86,21 @@ main{display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .av{width:40px;height:40px;border-radius:50%;background:var(--g);display:grid;place-items:center;font-weight:800;color:#fff;flex:none}
 .dot{width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok)}
 .empty{margin:auto;color:var(--mut);text-align:center;padding:2rem}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:.4rem;padding:.3rem;border-radius:14px;background:rgba(0,0,0,.25);margin-bottom:1rem}
+.seg button{padding:.6rem;border-radius:10px;background:transparent;color:var(--mut);font-weight:600;transition:.2s}
+.seg button.on{background:var(--g);color:#fff}
+.lbl{display:block;text-align:left;font-size:.75rem;color:var(--mut);margin:0 0 .35rem .2rem}
+.classes{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin-bottom:1rem}
+.cbtn{padding:.8rem;border-radius:14px;border:1px solid var(--line);background:transparent;font-size:1.3rem;font-weight:800;transition:.25s}
+.cbtn:hover{transform:translateY(-3px);border-color:var(--c);box-shadow:0 8px 24px rgba(53,224,255,.25)}
+.cbtn.on{border-color:var(--a);background:rgba(255,95,168,.14);box-shadow:0 0 22px rgba(255,95,168,.35)}
+.hint{font-size:.78rem;color:var(--bad);text-align:left;margin:-.4rem 0 .9rem .2rem;min-height:1em}
+.chk{display:flex;gap:.5rem;align-items:flex-start;text-align:left;font-size:.78rem;color:var(--mut);margin-bottom:1rem;line-height:1.4}
+.chk input{margin-top:.15rem}
+#pending{position:fixed;inset:0;display:none;place-items:center;padding:1rem;z-index:5}
+.pend{padding:1rem 1.2rem;border-bottom:1px solid var(--line)}
+select.ghost option{background:#16123a;color:#ece9ff}
+button:disabled{opacity:.45;cursor:not-allowed}
 /* modal */
 .modal{position:fixed;inset:0;background:rgba(5,3,20,.7);display:none;place-items:center;padding:1rem;z-index:20}
 .modal.on{display:grid}
@@ -129,14 +144,31 @@ aside .logo,.me .dev,.me .who{display:none}
 <section id="login">
   <div class="card glass">
     <h1 class="logo">✦ StudySpace</h1>
-    <p class="sub">Your class chat and file hub. Enter your name to join.</p>
-    <input id="nm" type="text" maxlength="30" placeholder="Your name" autocomplete="off" autocapitalize="words" spellcheck="false" name="studyspace-display-name">
-    <div class="roles">
-      <button class="role on" data-r="Student"><b>🎒</b>Student</button>
-      <button class="role" data-r="Teacher"><b>📚</b>Teacher</button>
+    <p class="sub">Chat and file hub for Class 6A &amp; 6B.</p>
+    <div class="seg"><button class="on" data-m="in">Log in</button><button data-m="up">Create account</button></div>
+    <span class="lbl">Choose your class</span>
+    <div class="classes"><button class="cbtn on" data-c="6A">6A</button><button class="cbtn" data-c="6B">6B</button></div>
+    <span class="lbl">Your real full name</span>
+    <input id="nm" type="text" maxlength="40" placeholder="e.g. Aarav Sharma" autocomplete="off" autocapitalize="words" spellcheck="false" name="studyspace-display-name">
+    <span class="lbl">Password</span>
+    <input id="pw" type="password" maxlength="72" placeholder="At least 8 characters" autocomplete="current-password">
+    <div id="up-only" hidden>
+      <span class="lbl">Confirm password</span>
+      <input id="pw2" type="password" maxlength="72" placeholder="Type the password again" autocomplete="new-password">
+      <label class="chk"><input type="checkbox" id="real"><span>I confirm this is my real full name. A teacher will check and approve my account before I can chat.</span></label>
     </div>
-    <button class="btn" id="go" style="width:100%">Join class</button>
+    <p class="hint" id="hint" role="alert"></p>
+    <button class="btn" id="go" style="width:100%">Log in</button>
     <p class="dev" style="margin-top:1.2rem">Crafted by <b>YATIK</b></p>
+  </div>
+</section>
+<section id="pending">
+  <div class="card glass">
+    <h1 class="logo">⏳ Almost there</h1>
+    <p class="sub" id="pwho"></p>
+    <p class="sub">Your account is waiting for a teacher to approve it. This page updates by itself.</p>
+    <button class="btn" id="pchk" style="width:100%;margin-bottom:.6rem">Check again</button>
+    <button class="ghost" id="pout" style="width:100%">Log out</button>
   </div>
 </section>
 
@@ -151,7 +183,7 @@ aside .logo,.me .dev,.me .who{display:none}
       <div class="row">
         <button class="ghost" id="theme" title="Toggle theme">🌓</button>
         <button class="ghost" id="mus" title="Phonk player">🎧</button>
-        <button class="ghost" id="dbg" title="Debug menu (Ctrl+Shift+D)">⚙️</button>
+        <button class="ghost" id="dbg" hidden title="Debug menu (Ctrl+Shift+D)">⚙️</button>
         <button class="ghost" id="out" title="Log out">⎋</button>
       </div>
       <div class="dev">Built by <b>YATIK</b></div>
@@ -159,7 +191,7 @@ aside .logo,.me .dev,.me .who{display:none}
   </aside>
   <main class="glass">
     <section class="pane on" id="p-chat">
-      <div class="hd"><h2>Live Chat</h2><span class="sub" style="margin:0" id="cnt"></span></div>
+      <div class="hd"><h2 id="ctitle">Live Chat</h2><div style="display:flex;gap:.6rem;align-items:center"><select id="clsel" class="ghost" hidden aria-label="Choose class"><option value="6A">Class 6A</option><option value="6B">Class 6B</option></select><span class="sub" style="margin:0" id="cnt"></span></div></div>
       <div class="list" id="msgs"></div>
       <div id="upst"></div>
       <div class="composer">
@@ -175,6 +207,7 @@ aside .logo,.me .dev,.me .who{display:none}
     </section>
     <section class="pane" id="p-members">
       <div class="hd"><h2>Members</h2><span class="sub" style="margin:0" id="mcnt"></span></div>
+      <div id="pendbox"></div>
       <div class="list" id="mlist"></div>
     </section>
   </main>
@@ -186,8 +219,8 @@ aside .logo,.me .dev,.me .who{display:none}
     <h3 style="margin:.4rem 0">Users &amp; permissions</h3>
     <div id="ulist"></div>
     <h3 style="margin:1rem 0 .5rem">Chat</h3>
-    <button class="ghost bad" id="clear">Clear all chat history &amp; files</button>
-    <p class="sub" style="margin-top:.8rem">Tip: delete single messages or files with the ✕ / Delete buttons while this panel is unlocked.</p>
+    <button class="ghost bad" id="clear">Clear chat &amp; files of the class shown in chat</button>
+    <p class="sub" style="margin-top:.8rem">Tip: teachers and admins can delete single messages or files with the ✕ / Delete buttons.</p>
   </div>
 </div>
 <div id="mp" class="glass hide">
@@ -203,11 +236,12 @@ aside .logo,.me .dev,.me .who{display:none}
 <script>
 const SUPABASE_URL="https://pucxscmhvnlsyxpsowyh.supabase.co";
 const SUPABASE_ANON_KEY="sb_publishable_ydLTyu-mTq2HlWoVnDcnZg_UaBVhHdJ";
-const BUCKET="shared-files",MASTER="iamyatikdev9113450488",MAX=50*1024*1024;
+const BUCKET="shared-files",MAX=50*1024*1024,CLASSES=["6A","6B"],DOMAIN="studyspace.app"; // DOMAIN: any domain; used only to build a hidden login email
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let me=null,role="Student",unlocked=false,msgs=[],users=[],chan=null;
+let me=null,mode="in",cls="6A",active="6A",msgs=[],users=[],chan=null,poll=null;
+const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 
 function toast(t,k=""){const e=document.createElement("div");e.className="toast "+k;e.textContent=t;$("#toasts").append(e);setTimeout(()=>e.remove(),4200)}
 const fail=(m,e)=>{let d=e?.message||e?.error_description||e?.details||(typeof e==="string"?e:JSON.stringify(e)||"");
@@ -221,11 +255,12 @@ const time=d=>new Date(d).toLocaleString([],{month:"short",day:"numeric",hour:"2
 const ico=m=>{const e=(m.file_name||"").split(".").pop().toLowerCase();return /^pdf$/.test(e)?"📕":/^docx?$|^odt$|^rtf$/.test(e)?"📘":/^pptx?$|^odp$/.test(e)?"📙":/^xlsx?$|^csv$|^ods$/.test(e)?"📗":/^(zip|rar|7z|tar|gz)$/.test(e)?"🗜️":/^(mp3|wav|ogg|m4a)$/.test(e)?"🎵":/^txt$|^md$/.test(e)?"📝":"📄"};
 const kind=t=>(t||"").startsWith("image/")?"img":(t||"").startsWith("video/")?"vid":"doc";
 const badge=(r,a)=>`<span class="badge ${r}">${r}</span>${a?'<span class="badge adm">Admin</span>':""}`;
-const isAdmin=()=>unlocked||!!me?.is_admin;
+const isAdmin=()=>!!me?.is_admin;
+const isMod=()=>!!me&&(me.is_admin||me.role==="Teacher");
 
 /* theme */
-const th=localStorage.getItem("theme")||"dark";document.documentElement.dataset.theme=th;
-$("#theme").onclick=()=>{const n=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=n;localStorage.setItem("theme",n)};
+const th=ls.get("theme")||"dark";document.documentElement.dataset.theme=th;
+$("#theme").onclick=()=>{const n=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=n;ls.set("theme",n)};
 
 /* animated galaxy: light canvas starfield */
 (()=>{const c=$("#sky"),x=c.getContext("2d");let w,h,S=[],run=true;
@@ -240,43 +275,85 @@ if(!rm)requestAnimationFrame(f)}
 f()})();
 
 /* login */
-$$(".role").forEach(b=>b.onclick=()=>{$$(".role").forEach(r=>r.classList.remove("on"));b.classList.add("on");role=b.dataset.r});
-async function login(name,r){
-  let {data,error}=await db.from("users").select("*").ilike("name",name).limit(1);
-  if(error)throw error;
-  let u=data[0];
-  if(!u){const ins=await db.from("users").insert({name,role:r}).select().single();if(ins.error)throw ins.error;u=ins.data}
-  me=u;localStorage.setItem("user",JSON.stringify({id:u.id,name:u.name}));
-}
+/* ---------- accounts: sign up / log in ---------- */
+const BADW=/^(test|testing|admin|user|student|teacher|demo|fake|abc|abcd|xyz|asdf|qwerty|name|noname|anonymous|unknown|hello|none|null|idk|lol|bro|dude|hacker|full|first|last|surname|lastname|firstname)$/i;
+const fixName=s=>s.replace(/[‘’]/g,"'").trim().replace(/\s+/g," ").toLowerCase().replace(/(^|[ '-])([a-z])/g,(m,a,b)=>a+b.toUpperCase());
+function nameErr(n){
+  if(n.length>40)return"That name is too long.";
+  if(!/^[A-Za-z'-]{2,}( [A-Za-z'-]{2,})+$/.test(n))return"Enter your real full name: first and last name, letters only.";
+  for(const w of n.split(" ")){
+    if(BADW.test(w)||/(.)\1\1/i.test(w)||(w.length>3&&!/[aeiouy]/i.test(w)))return`"${w}" doesn't look like a real name.`}
+  return""}
+const emailFor=(n,c)=>n.toLowerCase().replace(/[^a-z ]/g,"").trim().replace(/ +/g,".")+"."+c.toLowerCase()+"@"+DOMAIN;
+function authMsg(e){const d=e?.message||String(e||"");
+  if(/already (been )?registered|already exists/i.test(d))return`This name is already registered in ${cls}. Use "Log in" instead.`;
+  if(/invalid login credentials/i.test(d))return"Wrong name, class or password.";
+  if(d==="EMAILCONFIRM")return"Setup problem: turn OFF 'Confirm email' in Supabase (Authentication > Providers > Email).";
+  if(/email address.*invalid|invalid.*email/i.test(d))return"Supabase rejected the login email domain. Change DOMAIN in the code to a domain you own.";
+  if(/database error saving new user/i.test(d))return"Account rejected. Use your real full name and class 6A or 6B.";
+  if(/rate limit|too many/i.test(d))return"Too many tries. Wait a minute and try again.";
+  if(/Failed to fetch|NetworkError|Load failed/i.test(d))return"Cannot reach Supabase. Check your internet.";
+  if(/password/i.test(d)&&/short|least|weak/i.test(d))return"Password is too weak. Use at least 8 characters.";
+  return d||"Something went wrong."}
+$$(".seg button").forEach(b=>b.onclick=()=>{mode=b.dataset.m;$$(".seg button").forEach(x=>x.classList.toggle("on",x===b));
+  $("#up-only").hidden=mode!=="up";$("#go").textContent=mode==="up"?"Create account":"Log in";
+  $("#pw").autocomplete=mode==="up"?"new-password":"current-password";$("#hint").textContent=""});
+$$(".cbtn").forEach(b=>b.onclick=()=>{cls=b.dataset.c;$$(".cbtn").forEach(x=>x.classList.toggle("on",x===b))});
 $("#go").onclick=async()=>{
-  const n=$("#nm").value.trim();if(n.length<2)return toast("Enter a name with at least 2 characters.","err");
-  $("#go").disabled=true;
-  try{await login(n,role);start()}catch(e){fail("Login failed. Check the Supabase SQL setup",e)}
+  const n=fixName($("#nm").value),pw=$("#pw").value,h=$("#hint");h.textContent="";
+  if(!CLASSES.includes(cls)){h.textContent="Choose class 6A or 6B.";return}
+  const e=nameErr(n);if(e){h.textContent=e;return}
+  if(pw.length<8){h.textContent="Password must be at least 8 characters.";return}
+  if(mode==="up"){
+    if(pw!==$("#pw2").value){h.textContent="The two passwords don't match.";return}
+    if(!$("#real").checked){h.textContent="Please confirm that this is your real name.";return}}
+  $("#nm").value=n;$("#go").disabled=true;
+  try{
+    const email=emailFor(n,cls);
+    if(mode==="up"){
+      const {data,error}=await db.auth.signUp({email,password:pw,options:{data:{name:n,class:cls}}});
+      if(error)throw error;if(!data.session)throw new Error("EMAILCONFIRM")}
+    else{const {error}=await db.auth.signInWithPassword({email,password:pw});if(error)throw error}
+    await enter()}
+  catch(err){h.textContent=authMsg(err)}
   $("#go").disabled=false};
-$("#nm").onkeydown=e=>{if(e.key==="Enter")$("#go").click()};
-$("#out").onclick=()=>{localStorage.removeItem("user");if(chan)db.removeChannel(chan);location.reload()};
+["nm","pw","pw2"].forEach(i=>$("#"+i).onkeydown=e=>{if(e.key==="Enter")$("#go").click()});
+const logout=async()=>{clearInterval(poll);if(chan)db.removeChannel(chan);try{await db.auth.signOut()}catch(e){}location.reload()};
+$("#out").onclick=logout;$("#pout").onclick=logout;
 
-async function boot(){
-  const s=JSON.parse(localStorage.getItem("user")||"null");if(!s)return;
-  try{const {data,error}=await db.from("users").select("*").eq("id",s.id).single();if(error)throw error;me=data;start()}
-  catch(e){localStorage.removeItem("user")}
-}
+async function enter(){
+  const {data:{session}}=await db.auth.getSession();if(!session)return;
+  const {data,error}=await db.from("users").select("*").eq("id",session.user.id).maybeSingle();
+  if(error)throw error;
+  if(!data){await db.auth.signOut();throw new Error("Your account was removed. Ask your teacher.")}
+  me=data;$("#login").style.display="none";
+  if(!me.approved){$("#pwho").textContent=`${me.name} · Class ${me.class}`;$("#pending").style.display="grid";
+    clearInterval(poll);poll=setInterval(checkApproved,10000);return}
+  clearInterval(poll);$("#pending").style.display="none";start()}
+async function checkApproved(){try{await enter()}catch(e){clearInterval(poll);logout()}}
+$("#pchk").onclick=()=>checkApproved();
+async function boot(){try{const {data:{session}}=await db.auth.getSession();if(session)await enter()}catch(e){fail("Could not restore your session",e)}}
+function paintWho(){$("#who").innerHTML=`<b>${esc(me.name)}</b> ${badge(me.role,me.is_admin)}<span class="badge" style="background:var(--c);color:#07153a">${esc(me.class)}</span>`}
 
 async function start(){
-  $("#login").style.display="none";$("#app").style.display="grid";
-  $("#who").innerHTML=`<b>${esc(me.name)}</b> ${badge(me.role,me.is_admin)}`;
+  $("#app").style.display="grid";active=me.class;paintWho();
+  $("#dbg").hidden=!isAdmin();
+  const sel=$("#clsel");sel.hidden=!isMod();sel.value=active;
+  sel.onchange=()=>{active=sel.value;loadMsgs();renderMembers()};
   await Promise.all([loadUsers(),loadMsgs()]);
   chan=db.channel("hub")
-   .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages"},p=>{if(!msgs.some(m=>m.id===p.new.id)){msgs.push(p.new);render()}})
+   .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages"},p=>{if(p.new.class===active&&!msgs.some(m=>m.id===p.new.id)){msgs.push(p.new);render()}})
    .on("postgres_changes",{event:"DELETE",schema:"public",table:"messages"},p=>{msgs=msgs.filter(m=>m.id!==p.old.id);render()})
    .on("postgres_changes",{event:"*",schema:"public",table:"users"},()=>loadUsers())
    .subscribe(s=>{if(s==="CHANNEL_ERROR")toast("Realtime disconnected. Messages may be delayed.","err")});
 }
 
 /* data */
-async function loadMsgs(){const {data,error}=await db.from("messages").select("*").order("created_at").limit(300);if(error)return fail("Could not load messages",error);msgs=data;render()}
+async function loadMsgs(){const {data,error}=await db.from("messages").select("*").eq("class",active).order("created_at").limit(300);if(error)return fail("Could not load messages",error);msgs=data;render()}
 async function loadUsers(){const {data,error}=await db.from("users").select("*").order("created_at");if(error)return fail("Could not load members",error);users=data;
-  const m=users.find(u=>u.id===me.id);if(m){me=m;$("#who").innerHTML=`<b>${esc(me.name)}</b> ${badge(me.role,me.is_admin)}`}
+  const m=users.find(u=>u.id===me.id);
+  if(!m){toast("Your account was removed.","err");return setTimeout(logout,1200)}
+  me=m;paintWho();$("#dbg").hidden=!isAdmin();$("#clsel").hidden=!isMod();
   renderMembers();if($("#admin").classList.contains("on"))renderAdmin()}
 const pub=p=>db.storage.from(BUCKET).getPublicUrl(p).data.publicUrl;
 
@@ -290,20 +367,28 @@ function fileBar(m){if(!m.file_path)return"";const u=pub(m.file_path);
 function render(){
   const L=$("#msgs"),near=L.scrollHeight-L.scrollTop-L.clientHeight<140;
   L.innerHTML=msgs.length?msgs.map(m=>{const adm=users.find(u=>u.id===m.user_id)?.is_admin;return`<div class="msg ${m.user_id===me.id?"mine":""}">
-    <div class="meta"><b>${esc(m.user_name)}</b>${badge(m.role,adm)}<span>${time(m.created_at)}</span>${isAdmin()||m.user_id===me.id?`<button class="x" data-del="${m.id}" title="Delete">✕</button>`:""}</div>
+    <div class="meta"><b>${esc(m.user_name)}</b>${badge(m.role,adm)}<span>${time(m.created_at)}</span>${isMod()||m.user_id===me.id?`<button class="x" data-del="${m.id}" title="Delete">✕</button>`:""}</div>
     ${m.content?`<div class="txt">${esc(m.content)}</div>`:""}${mediaHTML(m)}${fileBar(m)}</div>`}).join(""):`<div class="empty">✨ No messages yet. Say hi to your class!</div>`;
-  $("#cnt").textContent=msgs.length+" messages";
+  $("#cnt").textContent=msgs.length+" messages";$("#ctitle").textContent="Live Chat · "+active;
   if(near)L.scrollTop=L.scrollHeight;
   const F=msgs.filter(m=>m.file_path).reverse();
   $("#fcnt").textContent=F.length+" files";
   $("#fgrid").innerHTML=F.length?F.map(m=>{const u=pub(m.file_path),k=kind(m.file_type);
    return`<div class="fc">${k==="img"?`<img class="media" loading="lazy" src="${u}" alt="">`:k==="vid"?`<video class="media" controls preload="metadata" src="${u}"></video>`:`<div class="ico">${ico(m)}</div>`}
    <div class="n" title="${esc(m.file_name)}">${esc(m.file_name)}</div><div class="s">${size(m.file_size||0)} · ${esc(m.user_name)} ${badge(m.role)}</div>
-   <div style="display:flex;gap:.4rem"><a class="ghost" href="${u}" download="${esc(m.file_name)}" target="_blank" rel="noopener">⬇ Download</a>${isAdmin()||m.user_id===me.id?`<button class="ghost bad" data-del="${m.id}">Delete</button>`:""}</div></div>`}).join(""):`<div class="empty">📂 No files shared yet. Use 📎 in chat to upload.</div>`;
+   <div style="display:flex;gap:.4rem"><a class="ghost" href="${u}" download="${esc(m.file_name)}" target="_blank" rel="noopener">⬇ Download</a>${isMod()||m.user_id===me.id?`<button class="ghost bad" data-del="${m.id}">Delete</button>`:""}</div></div>`}).join(""):`<div class="empty">📂 No files shared yet. Use 📎 in chat to upload.</div>`;
 }
 function renderMembers(){
-  $("#mcnt").textContent=users.length+" members";
-  $("#mlist").innerHTML=users.map(u=>`<div class="mem"><div class="av">${esc(u.name[0].toUpperCase())}</div><div style="flex:1"><b>${esc(u.name)}</b>${badge(u.role,u.is_admin)}<div class="sub" style="margin:0;font-size:.72rem">Joined ${time(u.created_at)}</div></div>${u.id===me.id?'<span class="dot" title="You"></span>':""}</div>`).join("")}
+  const ok=users.filter(u=>u.approved&&(u.class===active||u.role==="Teacher"||u.is_admin));
+  $("#mcnt").textContent=ok.length+" members in "+active;
+  const pend=isMod()?users.filter(u=>!u.approved):[];
+  $("#pendbox").innerHTML=pend.length?`<div class="pend"><h3 style="margin-bottom:.6rem">⏳ Waiting for approval (${pend.length})</h3>${pend.map(u=>`<div class="urow"><span><b>${esc(u.name)}</b> <span class="badge Student">${esc(u.class)}</span></span><button class="ghost" data-ap="${u.id}">✓ Approve</button><button class="ghost bad" data-rj="${u.id}">✕ Reject</button></div>`).join("")}</div>`:"";
+  $("#mlist").innerHTML=ok.map(u=>`<div class="mem"><div class="av">${esc(u.name[0].toUpperCase())}</div><div style="flex:1"><b>${esc(u.name)}</b>${badge(u.role,u.is_admin)}<span class="badge" style="background:var(--c);color:#07153a">${esc(u.class)}</span><div class="sub" style="margin:0;font-size:.72rem">Joined ${time(u.created_at)}</div></div>${u.id===me.id?'<span class="dot" title="You"></span>':""}</div>`).join("")}
+document.addEventListener("click",async e=>{
+  const a=e.target.closest("[data-ap]"),r=e.target.closest("[data-rj]");
+  if(a){const {error}=await db.from("users").update({approved:true}).eq("id",a.dataset.ap);if(error)return fail("Could not approve",error);toast("Approved","ok");loadUsers()}
+  if(r){const u=users.find(x=>x.id===r.dataset.rj);if(!u||!confirm("Reject and remove "+u.name+"?"))return;
+    const {error}=await db.rpc("remove_user",{uid:u.id});if(error)return fail("Could not remove",error);toast("Removed","ok");loadUsers()}});
 
 /* delete */
 async function delMsg(id){const m=msgs.find(x=>x.id===id);if(!m||!confirm("Delete this "+(m.file_path?"file/":"")+"message?"))return;
@@ -314,7 +399,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-del]");if(
 
 /* send */
 async function send(extra={}){const t=$("#in").value.trim();if(!t&&!extra.file_path)return;
-  const {data,error}=await db.from("messages").insert({user_id:me.id,user_name:me.name,role:me.role,content:t||null,...extra}).select().single();
+  const {data,error}=await db.from("messages").insert({user_id:me.id,user_name:me.name,role:me.role,class:active,content:t||null,...extra}).select().single();
   if(error)throw error;$("#in").value="";if(!msgs.some(m=>m.id===data.id)){msgs.push(data);render()}}
 $("#send").onclick=()=>send().catch(e=>fail("Message not sent",e));
 $("#in").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey)$("#send").click()};
@@ -333,18 +418,27 @@ $("#fi").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)re
 $$(".tab").forEach(b=>b.onclick=()=>{$$(".tab,.pane").forEach(x=>x.classList.remove("on"));b.classList.add("on");$("#p-"+b.dataset.t).classList.add("on")});
 
 /* debug / admin */
-function openDebug(){
-  if(!me)return toast("Log in first.","err");
-  if(!isAdmin()){const p=prompt("Master password:");if(p===null)return;if(p!==MASTER)return toast("Wrong password.","err");unlocked=true;toast("Debug unlocked","ok");render()}
-  renderAdmin();$("#admin").classList.add("on")}
+/* admin panel (only for admins; real checks are enforced by the database) */
+function openDebug(){if(!isAdmin())return toast("Admins only.","err");renderAdmin();$("#admin").classList.add("on")}
 function renderAdmin(){
-  $("#ulist").innerHTML=users.map(u=>`<div class="urow"><span><b>${esc(u.name)}</b>${badge(u.role,u.is_admin)}</span><button class="tg ${u.is_admin?"on":""}" data-adm="${u.id}" aria-label="Toggle admin for ${esc(u.name)}"></button></div>`).join("")}
-$("#ulist").onclick=async e=>{const b=e.target.closest("[data-adm]");if(!b)return;const u=users.find(x=>x.id===b.dataset.adm);
-  const {error}=await db.from("users").update({is_admin:!u.is_admin}).eq("id",u.id);if(error)return fail("Could not change permission",error);
-  u.is_admin=!u.is_admin;renderAdmin();renderMembers();render();toast(`${u.name}: admin ${u.is_admin?"granted":"removed"}`,"ok")};
-$("#clear").onclick=async()=>{if(!confirm("Delete ALL messages and uploaded files? This cannot be undone."))return;
+  $("#ulist").innerHTML=users.map(u=>{const s=u.id===me.id?"disabled":"";return`<div class="urow"><span><b>${esc(u.name)}</b> <span class="badge Student">${esc(u.class)}</span>${badge(u.role,u.is_admin)}${u.approved?"":' <span class="badge" style="background:#ffb347;color:#2a1b00">Pending</span>'}</span>
+    <button class="ghost" data-tch="${u.id}" ${s}>${u.role==="Teacher"?"Make Student":"Make Teacher"}</button>
+    <button class="tg ${u.is_admin?"on":""}" data-adm="${u.id}" title="Admin" aria-label="Toggle admin for ${esc(u.name)}" ${s}></button>
+    <button class="ghost bad" data-rem="${u.id}" title="Remove account" ${s}>✕</button></div>`}).join("")}
+$("#ulist").onclick=async e=>{
+  const t=e.target.closest("[data-tch]"),a=e.target.closest("[data-adm]"),r=e.target.closest("[data-rem]");
+  try{
+    if(t){const u=users.find(x=>x.id===t.dataset.tch),role=u.role==="Teacher"?"Student":"Teacher";
+      const {error}=await db.from("users").update({role,approved:true}).eq("id",u.id);if(error)throw error;toast(`${u.name} is now a ${role}`,"ok")}
+    else if(a){const u=users.find(x=>x.id===a.dataset.adm);
+      const {error}=await db.from("users").update({is_admin:!u.is_admin,approved:true}).eq("id",u.id);if(error)throw error;toast(`${u.name}: admin ${u.is_admin?"removed":"granted"}`,"ok")}
+    else if(r){const u=users.find(x=>x.id===r.dataset.rem);if(!confirm(`Remove ${u.name}'s account and messages?`))return;
+      const {error}=await db.rpc("remove_user",{uid:u.id});if(error)throw error;toast("Account removed","ok")}
+    else return;
+    loadUsers()}catch(err){fail("Could not change that",err)}};
+$("#clear").onclick=async()=>{if(!confirm("Delete ALL messages and files of class "+active+"? This cannot be undone."))return;
   try{const paths=msgs.filter(m=>m.file_path).map(m=>m.file_path);if(paths.length){const r=await db.storage.from(BUCKET).remove(paths);if(r.error)throw r.error}
-    const {error}=await db.from("messages").delete().not("id","is",null);if(error)throw error;msgs=[];render();toast("Chat cleared","ok")}catch(e){fail("Clear failed",e)}};
+    const {error}=await db.from("messages").delete().eq("class",active);if(error)throw error;msgs=[];render();toast("Chat cleared","ok")}catch(e){fail("Clear failed",e)}};
 $("#dbg").onclick=openDebug;$("#cl").onclick=()=>$("#admin").classList.remove("on");
 $("#admin").onclick=e=>{if(e.target.id==="admin")e.target.classList.remove("on")};
 addEventListener("keydown",e=>{if(e.ctrlKey&&e.shiftKey&&e.key.toLowerCase()==="d"){e.preventDefault();openDebug()}});
