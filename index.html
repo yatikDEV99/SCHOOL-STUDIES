@@ -1,73 +1,331 @@
--- StudySpace Supabase setup (safe to re-run)
--- Paste into Supabase > SQL Editor > Run
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>StudySpace · Class Hub by YATIK</title>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;800&family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0a0820;--panel:rgba(22,18,52,.62);--line:rgba(160,140,255,.22);--tx:#ece9ff;--mut:#9a95c9;--a:#ff5fa8;--b:#7c6bff;--c:#35e0ff;--ok:#44e2a0;--bad:#ff5470;--g:linear-gradient(120deg,var(--a),var(--b) 55%,var(--c))}
+:root[data-theme=light]{--bg:#f2efff;--panel:rgba(255,255,255,.72);--line:rgba(110,90,220,.25);--tx:#1d1740;--mut:#5f5a8a}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{font-family:'Sora',system-ui,sans-serif;background:var(--bg);color:var(--tx);overflow:hidden;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+h1,h2,h3,.jp{font-family:'Zen Maru Gothic','Sora',sans-serif}
+#sky{position:fixed;inset:0;z-index:-2;width:100%;height:100%}
+.neb{position:fixed;inset:-20%;z-index:-3;background:radial-gradient(40% 35% at 20% 25%,rgba(255,95,168,.28),transparent 70%),radial-gradient(45% 40% at 80% 30%,rgba(124,107,255,.32),transparent 70%),radial-gradient(40% 40% at 55% 85%,rgba(53,224,255,.22),transparent 70%);animation:drift 28s ease-in-out infinite alternate}
+:root[data-theme=light] #sky{opacity:.25}
+@keyframes drift{to{transform:translate3d(4%,-3%,0) rotate(6deg) scale(1.08)}}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0}
+:focus-visible{outline:2px solid var(--c);outline-offset:2px}
+.glass{background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:18px}
+.btn{background:var(--g);background-size:160% 100%;color:#fff;font-weight:600;padding:.7rem 1.1rem;border-radius:12px;transition:transform .2s,box-shadow .2s,background-position .4s}
+.btn:hover{transform:translateY(-2px) scale(1.03);box-shadow:0 8px 26px rgba(255,95,168,.45);background-position:100% 0}
+.btn:active{transform:scale(.97)}
+.ghost{background:transparent;border:1px solid var(--line);color:var(--tx);padding:.5rem .8rem;border-radius:10px;transition:.2s}
+.ghost:hover{border-color:var(--a);box-shadow:0 0 16px rgba(255,95,168,.35);transform:translateY(-1px)}
+.ghost.bad:hover{border-color:var(--bad);box-shadow:0 0 16px rgba(255,84,112,.4)}
+.badge{font-size:.62rem;font-weight:700;padding:.12rem .5rem;border-radius:99px;vertical-align:middle;margin-left:.35rem}
+.badge.Teacher{background:linear-gradient(90deg,#ffb347,#ff5fa8);color:#2a0b1b}
+.badge.Student{background:linear-gradient(90deg,#35e0ff,#7c6bff);color:#07153a}
+.badge.adm{background:var(--ok);color:#032b1b}
+/* login */
+#login{position:fixed;inset:0;display:grid;place-items:center;padding:1rem;z-index:5}
+.card{width:min(420px,100%);padding:2rem;text-align:center}
+.logo{font-size:2.1rem;font-weight:800;background:var(--g);-webkit-background-clip:text;background-clip:text;color:transparent}
+.sub{color:var(--mut);margin:.4rem 0 1.4rem;font-size:.9rem}
+input[type=text]{width:100%;padding:.8rem 1rem;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.25);margin-bottom:1rem;transition:.2s}
+input[type=text]:focus{outline:0;border-color:var(--b);box-shadow:0 0 0 3px rgba(124,107,255,.3)}
+.roles{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;margin-bottom:1.1rem}
+.role{padding:.9rem;border-radius:14px;border:1px solid var(--line);background:transparent;transition:.25s}
+.role:hover{transform:translateY(-3px) rotate(-1deg);border-color:var(--c);box-shadow:0 8px 24px rgba(53,224,255,.25)}
+.role.on{border-color:var(--a);background:rgba(255,95,168,.14);box-shadow:0 0 22px rgba(255,95,168,.35)}
+.role b{display:block;font-size:1.5rem}
+/* app */
+#app{display:none;height:100%;grid-template-columns:230px 1fr;gap:.8rem;padding:.8rem}
+aside{display:flex;flex-direction:column;padding:1rem;gap:.4rem}
+aside .logo{font-size:1.4rem;margin-bottom:.6rem}
+.tab{display:flex;gap:.6rem;align-items:center;padding:.7rem .8rem;border-radius:12px;background:transparent;text-align:left;color:var(--mut);transition:.2s}
+.tab:hover{background:rgba(124,107,255,.18);color:var(--tx);transform:translateX(5px)}
+.tab.on{background:var(--g);color:#fff;box-shadow:0 6px 20px rgba(124,107,255,.4)}
+.me{margin-top:auto;font-size:.85rem;padding-top:.8rem;border-top:1px solid var(--line)}
+.me .row{display:flex;gap:.4rem;margin-top:.6rem;flex-wrap:wrap}
+.dev{font-size:.72rem;color:var(--mut);margin-top:.7rem}
+.dev b{background:var(--g);-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:.12em;font-weight:800;transition:letter-spacing .3s}
+.dev:hover b{letter-spacing:.3em}
+main{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.pane{display:none;flex:1;min-height:0;flex-direction:column}
+.pane.on{display:flex}
+.hd{padding:1rem 1.2rem;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:.5rem}
+.list{flex:1;overflow:auto;padding:1rem 1.2rem;display:flex;flex-direction:column;gap:.7rem;overscroll-behavior:contain}
+.msg{max-width:min(620px,88%);padding:.65rem .9rem;border-radius:16px 16px 16px 4px;background:rgba(124,107,255,.16);border:1px solid var(--line);transition:transform .2s,box-shadow .2s;animation:pop .3s}
+.msg:hover{transform:translateY(-2px);box-shadow:0 6px 22px rgba(124,107,255,.3)}
+.msg.mine{align-self:flex-end;background:rgba(255,95,168,.16);border-radius:16px 16px 4px 16px}
+@keyframes pop{from{opacity:0;transform:scale(.95)}}
+.meta{font-size:.75rem;color:var(--mut);margin-bottom:.25rem;display:flex;gap:.4rem;align-items:center;flex-wrap:wrap}
+.meta b{color:var(--tx);font-size:.82rem}
+.txt{white-space:pre-wrap;word-break:break-word;line-height:1.5}
+.media{margin-top:.5rem;max-width:100%;border-radius:12px;display:block;max-height:340px}
+.file{display:flex;gap:.6rem;align-items:center;margin-top:.5rem;padding:.55rem .7rem;border-radius:12px;background:rgba(0,0,0,.25)}
+.file span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.85rem}
+.x{float:right;background:none;color:var(--mut);margin-left:.6rem}.x:hover{color:var(--bad)}
+.composer{display:flex;gap:.5rem;padding:.8rem;border-top:1px solid var(--line);align-items:center}
+.composer input{margin:0;flex:1}
+#bar{height:4px;background:var(--g);width:0;transition:width .3s;border-radius:4px}
+#upst{font-size:.75rem;color:var(--c);padding:0 1rem .3rem;min-height:1rem}
+.grid{flex:1;overflow:auto;padding:1rem;display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:.9rem;align-content:start}
+.fc{padding:.8rem;border-radius:16px;border:1px solid var(--line);background:rgba(124,107,255,.1);transition:.25s;position:relative}
+.fc:hover{transform:translateY(-6px) rotate(-.6deg);border-color:var(--a);box-shadow:0 14px 34px rgba(255,95,168,.3)}
+.fc .media{width:100%;margin:0 0 .5rem;max-height:160px;object-fit:cover}
+.fc .ico{font-size:2.6rem;text-align:center;padding:1rem 0}
+.fc .n{font-weight:600;font-size:.85rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fc .s{font-size:.72rem;color:var(--mut);margin:.2rem 0 .6rem}
+.mem{display:flex;align-items:center;gap:.8rem;padding:.7rem;border-radius:14px;transition:.2s}
+.mem:hover{background:rgba(124,107,255,.15);transform:translateX(6px)}
+.av{width:40px;height:40px;border-radius:50%;background:var(--g);display:grid;place-items:center;font-weight:800;color:#fff;flex:none}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok)}
+.empty{margin:auto;color:var(--mut);text-align:center;padding:2rem}
+/* modal */
+.modal{position:fixed;inset:0;background:rgba(5,3,20,.7);display:none;place-items:center;padding:1rem;z-index:20}
+.modal.on{display:grid}
+.box{width:min(560px,100%);max-height:86vh;overflow:auto;padding:1.4rem}
+.urow{display:flex;align-items:center;gap:.6rem;padding:.55rem 0;border-bottom:1px solid var(--line)}
+.urow span{flex:1}
+.tg{width:44px;height:24px;border-radius:99px;background:rgba(255,255,255,.15);position:relative;transition:.25s;flex:none}
+.tg::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.25s}
+.tg.on{background:var(--ok)}.tg.on::after{left:23px}
+#toasts{position:fixed;right:1rem;bottom:1rem;display:flex;flex-direction:column;gap:.5rem;z-index:50}
+.toast{padding:.7rem 1rem;border-radius:12px;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(14px);animation:pop .3s;max-width:300px;font-size:.85rem}
+.toast.err{border-color:var(--bad)}.toast.ok{border-color:var(--ok)}
+@media(max-width:760px){
+body{overflow:hidden}
+#app{grid-template-columns:1fr;grid-template-rows:auto 1fr;padding:.5rem}
+aside{flex-direction:row;padding:.5rem;overflow-x:auto;align-items:center}
+aside .logo,.me .dev,.me .who{display:none}
+.me{margin:0 0 0 auto;border:0;padding:0}.me .row{margin:0;flex-wrap:nowrap}
+.tab{padding:.55rem .7rem;white-space:nowrap}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="neb"></div><canvas id="sky"></canvas>
 
-create extension if not exists pgcrypto;
+<section id="login">
+  <div class="card glass">
+    <h1 class="logo">✦ StudySpace</h1>
+    <p class="sub">Your class chat and file hub. Enter your name to join.</p>
+    <input id="nm" type="text" maxlength="30" placeholder="Your name" autocomplete="name">
+    <div class="roles">
+      <button class="role on" data-r="Student"><b>🎒</b>Student</button>
+      <button class="role" data-r="Teacher"><b>📚</b>Teacher</button>
+    </div>
+    <button class="btn" id="go" style="width:100%">Join class</button>
+    <p class="dev" style="margin-top:1.2rem">Crafted by <b>YATIK</b></p>
+  </div>
+</section>
 
-create table if not exists public.users (
-  id uuid primary key default gen_random_uuid(),
-  name text not null,
-  role text not null check (role in ('Student','Teacher')),
-  is_admin boolean not null default false,
-  created_at timestamptz not null default now()
-);
+<div id="app">
+  <aside class="glass">
+    <h1 class="logo">✦ StudySpace</h1>
+    <button class="tab on" data-t="chat">💬 Live Chat</button>
+    <button class="tab" data-t="files">📁 Shared Files</button>
+    <button class="tab" data-t="members">👥 Members</button>
+    <div class="me">
+      <div class="who" id="who"></div>
+      <div class="row">
+        <button class="ghost" id="theme" title="Toggle theme">🌓</button>
+        <button class="ghost" id="dbg" title="Debug menu (Ctrl+Shift+D)">⚙️</button>
+        <button class="ghost" id="out" title="Log out">⎋</button>
+      </div>
+      <div class="dev">Built by <b>YATIK</b></div>
+    </div>
+  </aside>
+  <main class="glass">
+    <section class="pane on" id="p-chat">
+      <div class="hd"><h2>Live Chat</h2><span class="sub" style="margin:0" id="cnt"></span></div>
+      <div class="list" id="msgs"></div>
+      <div id="upst"></div>
+      <div class="composer">
+        <input type="file" id="fi" hidden accept=".pdf,.doc,.docx,.ppt,.pptx,.txt,.zip,image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm">
+        <button class="ghost" id="att" title="Attach file">📎</button>
+        <input id="in" type="text" placeholder="Message the class…" maxlength="2000" autocomplete="off">
+        <button class="btn" id="send">Send</button>
+      </div>
+    </section>
+    <section class="pane" id="p-files">
+      <div class="hd"><h2>Shared Files</h2><span class="sub" style="margin:0" id="fcnt"></span></div>
+      <div class="grid" id="fgrid"></div>
+    </section>
+    <section class="pane" id="p-members">
+      <div class="hd"><h2>Members</h2><span class="sub" style="margin:0" id="mcnt"></span></div>
+      <div class="list" id="mlist"></div>
+    </section>
+  </main>
+</div>
 
-create table if not exists public.messages (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid references public.users(id) on delete cascade,
-  user_name text not null,
-  role text not null check (role in ('Student','Teacher')),
-  content text,
-  file_path text,
-  file_name text,
-  file_type text,
-  file_size bigint,
-  created_at timestamptz not null default now()
-);
+<div class="modal" id="admin">
+  <div class="box glass">
+    <div class="hd" style="padding:0 0 .8rem"><h2>Debug / Admin Panel</h2><button class="ghost" id="cl">✕</button></div>
+    <h3 style="margin:.4rem 0">Users &amp; permissions</h3>
+    <div id="ulist"></div>
+    <h3 style="margin:1rem 0 .5rem">Chat</h3>
+    <button class="ghost bad" id="clear">Clear all chat history &amp; files</button>
+    <p class="sub" style="margin-top:.8rem">Tip: delete single messages or files with the ✕ / Delete buttons while this panel is unlocked.</p>
+  </div>
+</div>
+<div id="toasts"></div>
 
-alter table public.users enable row level security;
-alter table public.messages enable row level security;
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL="https://pucxscmhvnlsyxpsowyh.supabase.co";
+const SUPABASE_ANON_KEY="sb_publishable_ydLTyu-mTq2HlWoVnDcnZg_UaBVhHdJ";
+const BUCKET="shared-files",MASTER="iamyatikdev9113450488",MAX=50*1024*1024;
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let me=null,role="Student",unlocked=false,msgs=[],users=[],chan=null;
 
-drop policy if exists "users read"   on public.users;
-drop policy if exists "users insert" on public.users;
-drop policy if exists "users update" on public.users;
-drop policy if exists "msgs read"    on public.messages;
-drop policy if exists "msgs insert"  on public.messages;
-drop policy if exists "msgs delete"  on public.messages;
+function toast(t,k=""){const e=document.createElement("div");e.className="toast "+k;e.textContent=t;$("#toasts").append(e);setTimeout(()=>e.remove(),4200)}
+const fail=(m,e)=>{let d=e?.message||e?.error_description||e?.details||(typeof e==="string"?e:JSON.stringify(e)||"");
+  if(/Failed to fetch|NetworkError|Load failed/i.test(d))d="Cannot reach Supabase. Check your internet or open the page from GitHub Pages (previews may block network)";
+  else if(/does not exist|schema cache|42P01/i.test(d+(e?.code||"")))d="Table missing. Run the SQL setup in Supabase first";
+  else if(/row-level security|42501/i.test(d+(e?.code||"")))d="Blocked by Row Level Security. Re-run the policies from the SQL setup";
+  else if(/Bucket not found/i.test(d))d="Storage bucket 'shared-files' not found. Run the bucket SQL";
+  console.error(m+": "+d);toast(m+(d?": "+d:""),"err")};
+const size=b=>b<1024?b+" B":b<1048576?(b/1024).toFixed(1)+" KB":(b/1048576).toFixed(1)+" MB";
+const time=d=>new Date(d).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
+const kind=t=>(t||"").startsWith("image/")?"img":(t||"").startsWith("video/")?"vid":"doc";
+const badge=(r,a)=>`<span class="badge ${r}">${r}</span>${a?'<span class="badge adm">Admin</span>':""}`;
+const isAdmin=()=>unlocked||!!me?.is_admin;
 
-create policy "users read"   on public.users    for select using (true);
-create policy "users insert" on public.users    for insert with check (true);
-create policy "users update" on public.users    for update using (true);
-create policy "msgs read"    on public.messages for select using (true);
-create policy "msgs insert"  on public.messages for insert with check (true);
-create policy "msgs delete"  on public.messages for delete using (true);
+/* theme */
+const th=localStorage.getItem("theme")||"dark";document.documentElement.dataset.theme=th;
+$("#theme").onclick=()=>{const n=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=n;localStorage.setItem("theme",n)};
 
--- Realtime (skips tables already added)
-do $$
-begin
-  if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='messages') then
-    alter publication supabase_realtime add table public.messages;
-  end if;
-  if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='users') then
-    alter publication supabase_realtime add table public.users;
-  end if;
-end
-$$;
+/* animated galaxy: light canvas starfield */
+(()=>{const c=$("#sky"),x=c.getContext("2d");let w,h,S=[],run=true;
+const rs=()=>{w=c.width=innerWidth;h=c.height=innerHeight;S=Array.from({length:Math.min(110,w*h/14000|0)},()=>({x:Math.random()*w,y:Math.random()*h,r:Math.random()*1.6+.3,v:Math.random()*.25+.05,p:Math.random()*6,t:Math.random()<.15}))};
+rs();addEventListener("resize",rs);
+document.addEventListener("visibilitychange",()=>{run=!document.hidden;if(run)f()});
+const rm=matchMedia("(prefers-reduced-motion:reduce)").matches;
+function f(t=0){if(!run)return;x.clearRect(0,0,w,h);for(const s of S){const a=.45+.55*Math.sin(t/700+s.p);x.globalAlpha=a;x.fillStyle=s.t?"#ff9ad0":"#cfd0ff";x.beginPath();x.arc(s.x,s.y,s.r,0,6.3);x.fill();
+if(s.t){x.strokeStyle="#ff9ad0";x.lineWidth=.6;x.beginPath();x.moveTo(s.x-s.r*4,s.y);x.lineTo(s.x+s.r*4,s.y);x.moveTo(s.x,s.y-s.r*4);x.lineTo(s.x,s.y+s.r*4);x.stroke()}
+if(!rm){s.y-=s.v;if(s.y<-5){s.y=h+5;s.x=Math.random()*w}}}
+if(!rm)requestAnimationFrame(f)}
+f()})();
 
-alter table public.messages replica identity full;
+/* login */
+$$(".role").forEach(b=>b.onclick=()=>{$$(".role").forEach(r=>r.classList.remove("on"));b.classList.add("on");role=b.dataset.r});
+async function login(name,r){
+  let {data,error}=await db.from("users").select("*").ilike("name",name).limit(1);
+  if(error)throw error;
+  let u=data[0];
+  if(!u){const ins=await db.from("users").insert({name,role:r}).select().single();if(ins.error)throw ins.error;u=ins.data}
+  me=u;localStorage.setItem("user",JSON.stringify({id:u.id,name:u.name}));
+}
+$("#go").onclick=async()=>{
+  const n=$("#nm").value.trim();if(n.length<2)return toast("Enter a name with at least 2 characters.","err");
+  $("#go").disabled=true;
+  try{await login(n,role);start()}catch(e){fail("Login failed. Check the Supabase SQL setup",e)}
+  $("#go").disabled=false};
+$("#nm").onkeydown=e=>e.key==="Enter"&&$("#go").click();
+$("#out").onclick=()=>{localStorage.removeItem("user");if(chan)db.removeChannel(chan);location.reload()};
 
--- Public bucket, 50 MB limit
-insert into storage.buckets (id, name, public, file_size_limit)
-values ('shared-files','shared-files', true, 52428800)
-on conflict (id) do nothing;
+async function boot(){
+  const s=JSON.parse(localStorage.getItem("user")||"null");if(!s)return;
+  try{const {data,error}=await db.from("users").select("*").eq("id",s.id).single();if(error)throw error;me=data;start()}
+  catch(e){localStorage.removeItem("user")}
+}
 
--- Storage policies.
--- If this part errors with "must be owner of table objects", skip it and add
--- SELECT, INSERT and DELETE policies for 'shared-files' in
--- Dashboard > Storage > Policies instead.
-drop policy if exists "files read"   on storage.objects;
-drop policy if exists "files upload" on storage.objects;
-drop policy if exists "files delete" on storage.objects;
+async function start(){
+  $("#login").style.display="none";$("#app").style.display="grid";
+  $("#who").innerHTML=`<b>${esc(me.name)}</b> ${badge(me.role,me.is_admin)}`;
+  await Promise.all([loadUsers(),loadMsgs()]);
+  chan=db.channel("hub")
+   .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages"},p=>{if(!msgs.some(m=>m.id===p.new.id)){msgs.push(p.new);render()}})
+   .on("postgres_changes",{event:"DELETE",schema:"public",table:"messages"},p=>{msgs=msgs.filter(m=>m.id!==p.old.id);render()})
+   .on("postgres_changes",{event:"*",schema:"public",table:"users"},()=>loadUsers())
+   .subscribe(s=>{if(s==="CHANNEL_ERROR")toast("Realtime disconnected. Messages may be delayed.","err")});
+}
 
-create policy "files read"   on storage.objects for select to anon, authenticated using (bucket_id = 'shared-files');
-create policy "files upload" on storage.objects for insert to anon, authenticated with check (bucket_id = 'shared-files');
-create policy "files delete" on storage.objects for delete to anon, authenticated using (bucket_id = 'shared-files');
+/* data */
+async function loadMsgs(){const {data,error}=await db.from("messages").select("*").order("created_at").limit(300);if(error)return fail("Could not load messages",error);msgs=data;render()}
+async function loadUsers(){const {data,error}=await db.from("users").select("*").order("created_at");if(error)return fail("Could not load members",error);users=data;
+  const m=users.find(u=>u.id===me.id);if(m){me=m;$("#who").innerHTML=`<b>${esc(me.name)}</b> ${badge(me.role,me.is_admin)}`}
+  renderMembers();if($("#admin").classList.contains("on"))renderAdmin()}
+const pub=p=>db.storage.from(BUCKET).getPublicUrl(p).data.publicUrl;
+
+/* render */
+function mediaHTML(m){if(!m.file_path)return"";const u=pub(m.file_path),k=kind(m.file_type);
+  if(k==="img")return`<a href="${u}" target="_blank" rel="noopener"><img class="media" loading="lazy" src="${u}" alt="${esc(m.file_name)}"></a>`;
+  if(k==="vid")return`<video class="media" controls preload="metadata" src="${u}"></video>`;
+  return"";}
+function fileBar(m){if(!m.file_path)return"";const u=pub(m.file_path);
+  return`<div class="file"><span>📄 ${esc(m.file_name)} · ${size(m.file_size||0)}</span><a class="ghost" href="${u}" download="${esc(m.file_name)}" target="_blank" rel="noopener">⬇ Download</a></div>`}
+function render(){
+  const L=$("#msgs"),near=L.scrollHeight-L.scrollTop-L.clientHeight<140;
+  L.innerHTML=msgs.length?msgs.map(m=>{const adm=users.find(u=>u.id===m.user_id)?.is_admin;return`<div class="msg ${m.user_id===me.id?"mine":""}">
+    <div class="meta"><b>${esc(m.user_name)}</b>${badge(m.role,adm)}<span>${time(m.created_at)}</span>${isAdmin()||m.user_id===me.id?`<button class="x" data-del="${m.id}" title="Delete">✕</button>`:""}</div>
+    ${m.content?`<div class="txt">${esc(m.content)}</div>`:""}${mediaHTML(m)}${fileBar(m)}</div>`}).join(""):`<div class="empty">✨ No messages yet. Say hi to your class!</div>`;
+  $("#cnt").textContent=msgs.length+" messages";
+  if(near)L.scrollTop=L.scrollHeight;
+  const F=msgs.filter(m=>m.file_path).reverse();
+  $("#fcnt").textContent=F.length+" files";
+  $("#fgrid").innerHTML=F.length?F.map(m=>{const u=pub(m.file_path),k=kind(m.file_type);
+   return`<div class="fc">${k==="img"?`<img class="media" loading="lazy" src="${u}" alt="">`:k==="vid"?`<video class="media" controls preload="metadata" src="${u}"></video>`:`<div class="ico">📄</div>`}
+   <div class="n" title="${esc(m.file_name)}">${esc(m.file_name)}</div><div class="s">${size(m.file_size||0)} · ${esc(m.user_name)} ${badge(m.role)}</div>
+   <div style="display:flex;gap:.4rem"><a class="ghost" href="${u}" download="${esc(m.file_name)}" target="_blank" rel="noopener">⬇ Download</a>${isAdmin()||m.user_id===me.id?`<button class="ghost bad" data-del="${m.id}">Delete</button>`:""}</div></div>`}).join(""):`<div class="empty">📂 No files shared yet. Use 📎 in chat to upload.</div>`;
+}
+function renderMembers(){
+  $("#mcnt").textContent=users.length+" members";
+  $("#mlist").innerHTML=users.map(u=>`<div class="mem"><div class="av">${esc(u.name[0].toUpperCase())}</div><div style="flex:1"><b>${esc(u.name)}</b>${badge(u.role,u.is_admin)}<div class="sub" style="margin:0;font-size:.72rem">Joined ${time(u.created_at)}</div></div>${u.id===me.id?'<span class="dot" title="You"></span>':""}</div>`).join("")}
+
+/* delete */
+async function delMsg(id){const m=msgs.find(x=>x.id===id);if(!m||!confirm("Delete this "+(m.file_path?"file/":"")+"message?"))return;
+  try{if(m.file_path)await db.storage.from(BUCKET).remove([m.file_path]);
+    const {error}=await db.from("messages").delete().eq("id",id);if(error)throw error;
+    msgs=msgs.filter(x=>x.id!==id);render();toast("Deleted","ok")}catch(e){fail("Delete failed",e)}}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-del]");if(b)delMsg(b.dataset.del)});
+
+/* send */
+async function send(extra={}){const t=$("#in").value.trim();if(!t&&!extra.file_path)return;
+  const {data,error}=await db.from("messages").insert({user_id:me.id,user_name:me.name,role:me.role,content:t||null,...extra}).select().single();
+  if(error)throw error;$("#in").value="";if(!msgs.some(m=>m.id===data.id)){msgs.push(data);render()}}
+$("#send").onclick=()=>send().catch(e=>fail("Message not sent",e));
+$("#in").onkeydown=e=>e.key==="Enter"&&!e.shiftKey&&$("#send").click();
+$("#att").onclick=()=>$("#fi").click();
+$("#fi").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
+  if(f.size>MAX)return toast(`File too large (${size(f.size)}). Max is 50 MB.`,"err");
+  const st=$("#upst");st.innerHTML=`Uploading ${esc(f.name)} (${size(f.size)})… <div id="bar"></div>`;
+  let w=5,iv=setInterval(()=>{w=Math.min(90,w+Math.random()*9);const b=$("#bar");if(b)b.style.width=w+"%"},350);
+  try{const path=`${me.id}/${Date.now()}_${f.name.replace(/[^\w.\-]/g,"_")}`;
+    const {error}=await db.storage.from(BUCKET).upload(path,f,{contentType:f.type||undefined,upsert:false});if(error)throw error;
+    $("#bar").style.width="100%";
+    await send({file_path:path,file_name:f.name,file_type:f.type||"application/octet-stream",file_size:f.size});toast("Uploaded","ok")}
+  catch(err){fail("Upload failed",err)}finally{clearInterval(iv);setTimeout(()=>st.textContent="",600)}};
+
+/* tabs */
+$$(".tab").forEach(b=>b.onclick=()=>{$$(".tab,.pane").forEach(x=>x.classList.remove("on"));b.classList.add("on");$("#p-"+b.dataset.t).classList.add("on")});
+
+/* debug / admin */
+function openDebug(){
+  if(!me)return toast("Log in first.","err");
+  if(!isAdmin()){const p=prompt("Master password:");if(p===null)return;if(p!==MASTER)return toast("Wrong password.","err");unlocked=true;toast("Debug unlocked","ok");render()}
+  renderAdmin();$("#admin").classList.add("on")}
+function renderAdmin(){
+  $("#ulist").innerHTML=users.map(u=>`<div class="urow"><span><b>${esc(u.name)}</b>${badge(u.role,u.is_admin)}</span><button class="tg ${u.is_admin?"on":""}" data-adm="${u.id}" aria-label="Toggle admin for ${esc(u.name)}"></button></div>`).join("")}
+$("#ulist").onclick=async e=>{const b=e.target.closest("[data-adm]");if(!b)return;const u=users.find(x=>x.id===b.dataset.adm);
+  const {error}=await db.from("users").update({is_admin:!u.is_admin}).eq("id",u.id);if(error)return fail("Could not change permission",error);
+  u.is_admin=!u.is_admin;renderAdmin();renderMembers();render();toast(`${u.name}: admin ${u.is_admin?"granted":"removed"}`,"ok")};
+$("#clear").onclick=async()=>{if(!confirm("Delete ALL messages and uploaded files? This cannot be undone."))return;
+  try{const paths=msgs.filter(m=>m.file_path).map(m=>m.file_path);if(paths.length){const r=await db.storage.from(BUCKET).remove(paths);if(r.error)throw r.error}
+    const {error}=await db.from("messages").delete().not("id","is",null);if(error)throw error;msgs=[];render();toast("Chat cleared","ok")}catch(e){fail("Clear failed",e)}};
+$("#dbg").onclick=openDebug;$("#cl").onclick=()=>$("#admin").classList.remove("on");
+$("#admin").onclick=e=>{if(e.target.id==="admin")e.target.classList.remove("on")};
+addEventListener("keydown",e=>{if(e.ctrlKey&&e.shiftKey&&e.key.toLowerCase()==="d"){e.preventDefault();openDebug()}});
+boot();
+</script>
+</body>
+</html>
