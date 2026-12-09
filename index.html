@@ -98,8 +98,22 @@ main{display:flex;flex-direction:column;min-height:0;overflow:hidden}
 #toasts{position:fixed;right:1rem;bottom:1rem;display:flex;flex-direction:column;gap:.5rem;z-index:50}
 .toast{padding:.7rem 1rem;border-radius:12px;background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(14px);animation:pop .3s;max-width:300px;font-size:.85rem}
 .toast.err{border-color:var(--bad)}.toast.ok{border-color:var(--ok)}
-@media(max-width:760px){
-body{overflow:hidden}
+/* phonk player */
+#mp{position:fixed;left:255px;bottom:.8rem;width:min(340px,calc(100vw - 1.6rem));z-index:15;padding:.8rem;transition:transform .35s,opacity .35s;box-shadow:0 0 40px rgba(255,95,168,.25)}
+#mp.hide{transform:translateY(125%);opacity:0;pointer-events:none}
+#mp h3{font-size:1rem;display:flex;justify-content:space-between;align-items:center;margin-bottom:.6rem}
+#ytwrap{aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000}
+#ytwrap iframe{width:100%;height:100%;border:0}
+#plist{max-height:170px;overflow:auto;margin:.6rem 0;display:flex;flex-direction:column;gap:.3rem}
+.trk{display:flex;align-items:center;gap:.5rem;padding:.5rem .6rem;border-radius:10px;background:transparent;text-align:left;font-size:.8rem;width:100%;transition:.2s;border:1px solid transparent}
+.trk span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trk:hover{background:rgba(255,95,168,.15);transform:translateX(5px)}
+.trk.on{border-color:var(--a);background:rgba(255,95,168,.2);box-shadow:0 0 16px rgba(255,95,168,.35)}
+.trk.on::before{content:"▶"}
+.trk i{font-style:normal;color:var(--mut)}.trk i:hover{color:var(--bad)}
+#mp .add{display:flex;gap:.4rem}#mp .add input{margin:0;padding:.55rem .7rem;font-size:.8rem}
+@media(max-width:760px){#mp{left:.8rem}}
+@media(max-width:760px){body{overflow:hidden}
 #app{grid-template-columns:1fr;grid-template-rows:auto 1fr;padding:.5rem}
 aside{flex-direction:row;padding:.5rem;overflow-x:auto;align-items:center}
 aside .logo,.me .dev,.me .who{display:none}
@@ -116,7 +130,7 @@ aside .logo,.me .dev,.me .who{display:none}
   <div class="card glass">
     <h1 class="logo">✦ StudySpace</h1>
     <p class="sub">Your class chat and file hub. Enter your name to join.</p>
-    <input id="nm" type="text" maxlength="30" placeholder="Your name" autocomplete="name">
+    <input id="nm" type="text" maxlength="30" placeholder="Your name" autocomplete="off" autocapitalize="words" spellcheck="false" name="studyspace-display-name">
     <div class="roles">
       <button class="role on" data-r="Student"><b>🎒</b>Student</button>
       <button class="role" data-r="Teacher"><b>📚</b>Teacher</button>
@@ -136,6 +150,7 @@ aside .logo,.me .dev,.me .who{display:none}
       <div class="who" id="who"></div>
       <div class="row">
         <button class="ghost" id="theme" title="Toggle theme">🌓</button>
+        <button class="ghost" id="mus" title="Phonk player">🎧</button>
         <button class="ghost" id="dbg" title="Debug menu (Ctrl+Shift+D)">⚙️</button>
         <button class="ghost" id="out" title="Log out">⎋</button>
       </div>
@@ -148,9 +163,9 @@ aside .logo,.me .dev,.me .who{display:none}
       <div class="list" id="msgs"></div>
       <div id="upst"></div>
       <div class="composer">
-        <input type="file" id="fi" hidden accept=".pdf,.doc,.docx,.ppt,.pptx,.txt,.zip,image/png,image/jpeg,image/gif,image/webp,video/mp4,video/webm">
+        <input type="file" id="fi" hidden>
         <button class="ghost" id="att" title="Attach file">📎</button>
-        <input id="in" type="text" placeholder="Message the class…" maxlength="2000" autocomplete="off">
+        <input id="in" type="text" placeholder="Message the class… (📎 for PDF, Word, PPT, Excel & more)" maxlength="2000" autocomplete="off">
         <button class="btn" id="send">Send</button>
       </div>
     </section>
@@ -175,6 +190,13 @@ aside .logo,.me .dev,.me .who{display:none}
     <p class="sub" style="margin-top:.8rem">Tip: delete single messages or files with the ✕ / Delete buttons while this panel is unlocked.</p>
   </div>
 </div>
+<div id="mp" class="glass hide">
+  <h3>🎧 Phonk Player <button class="ghost" id="mpx" aria-label="Hide player">▾</button></h3>
+  <div id="ytwrap"><div id="yt"></div></div>
+  <div id="plist"></div>
+  <div class="add"><input id="yu" type="text" placeholder="Paste a YouTube link to add" autocomplete="off"><button class="btn" id="ya">Add</button></div>
+  <p class="sub" style="margin:.5rem 0 0;font-size:.7rem">Streams from YouTube. Music keeps playing while you chat. <a href="https://www.youtube.com/results?search_query=phonk" target="_blank" rel="noopener" style="color:var(--c)">Find more phonk</a></p>
+</div>
 <div id="toasts"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -196,6 +218,7 @@ const fail=(m,e)=>{let d=e?.message||e?.error_description||e?.details||(typeof e
   console.error(m+": "+d);toast(m+(d?": "+d:""),"err")};
 const size=b=>b<1024?b+" B":b<1048576?(b/1024).toFixed(1)+" KB":(b/1048576).toFixed(1)+" MB";
 const time=d=>new Date(d).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
+const ico=m=>{const e=(m.file_name||"").split(".").pop().toLowerCase();return /^pdf$/.test(e)?"📕":/^docx?$|^odt$|^rtf$/.test(e)?"📘":/^pptx?$|^odp$/.test(e)?"📙":/^xlsx?$|^csv$|^ods$/.test(e)?"📗":/^(zip|rar|7z|tar|gz)$/.test(e)?"🗜️":/^(mp3|wav|ogg|m4a)$/.test(e)?"🎵":/^txt$|^md$/.test(e)?"📝":"📄"};
 const kind=t=>(t||"").startsWith("image/")?"img":(t||"").startsWith("video/")?"vid":"doc";
 const badge=(r,a)=>`<span class="badge ${r}">${r}</span>${a?'<span class="badge adm">Admin</span>':""}`;
 const isAdmin=()=>unlocked||!!me?.is_admin;
@@ -230,7 +253,7 @@ $("#go").onclick=async()=>{
   $("#go").disabled=true;
   try{await login(n,role);start()}catch(e){fail("Login failed. Check the Supabase SQL setup",e)}
   $("#go").disabled=false};
-$("#nm").onkeydown=e=>e.key==="Enter"&&$("#go").click();
+$("#nm").onkeydown=e=>{if(e.key==="Enter")$("#go").click()};
 $("#out").onclick=()=>{localStorage.removeItem("user");if(chan)db.removeChannel(chan);location.reload()};
 
 async function boot(){
@@ -263,7 +286,7 @@ function mediaHTML(m){if(!m.file_path)return"";const u=pub(m.file_path),k=kind(m
   if(k==="vid")return`<video class="media" controls preload="metadata" src="${u}"></video>`;
   return"";}
 function fileBar(m){if(!m.file_path)return"";const u=pub(m.file_path);
-  return`<div class="file"><span>📄 ${esc(m.file_name)} · ${size(m.file_size||0)}</span><a class="ghost" href="${u}" download="${esc(m.file_name)}" target="_blank" rel="noopener">⬇ Download</a></div>`}
+  return`<div class="file"><span>${ico(m)} ${esc(m.file_name)} · ${size(m.file_size||0)}</span><a class="ghost" href="${u}" download="${esc(m.file_name)}" target="_blank" rel="noopener">⬇ Download</a></div>`}
 function render(){
   const L=$("#msgs"),near=L.scrollHeight-L.scrollTop-L.clientHeight<140;
   L.innerHTML=msgs.length?msgs.map(m=>{const adm=users.find(u=>u.id===m.user_id)?.is_admin;return`<div class="msg ${m.user_id===me.id?"mine":""}">
@@ -274,7 +297,7 @@ function render(){
   const F=msgs.filter(m=>m.file_path).reverse();
   $("#fcnt").textContent=F.length+" files";
   $("#fgrid").innerHTML=F.length?F.map(m=>{const u=pub(m.file_path),k=kind(m.file_type);
-   return`<div class="fc">${k==="img"?`<img class="media" loading="lazy" src="${u}" alt="">`:k==="vid"?`<video class="media" controls preload="metadata" src="${u}"></video>`:`<div class="ico">📄</div>`}
+   return`<div class="fc">${k==="img"?`<img class="media" loading="lazy" src="${u}" alt="">`:k==="vid"?`<video class="media" controls preload="metadata" src="${u}"></video>`:`<div class="ico">${ico(m)}</div>`}
    <div class="n" title="${esc(m.file_name)}">${esc(m.file_name)}</div><div class="s">${size(m.file_size||0)} · ${esc(m.user_name)} ${badge(m.role)}</div>
    <div style="display:flex;gap:.4rem"><a class="ghost" href="${u}" download="${esc(m.file_name)}" target="_blank" rel="noopener">⬇ Download</a>${isAdmin()||m.user_id===me.id?`<button class="ghost bad" data-del="${m.id}">Delete</button>`:""}</div></div>`}).join(""):`<div class="empty">📂 No files shared yet. Use 📎 in chat to upload.</div>`;
 }
@@ -294,7 +317,7 @@ async function send(extra={}){const t=$("#in").value.trim();if(!t&&!extra.file_p
   const {data,error}=await db.from("messages").insert({user_id:me.id,user_name:me.name,role:me.role,content:t||null,...extra}).select().single();
   if(error)throw error;$("#in").value="";if(!msgs.some(m=>m.id===data.id)){msgs.push(data);render()}}
 $("#send").onclick=()=>send().catch(e=>fail("Message not sent",e));
-$("#in").onkeydown=e=>e.key==="Enter"&&!e.shiftKey&&$("#send").click();
+$("#in").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey)$("#send").click()};
 $("#att").onclick=()=>$("#fi").click();
 $("#fi").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
   if(f.size>MAX)return toast(`File too large (${size(f.size)}). Max is 50 MB.`,"err");
@@ -325,6 +348,27 @@ $("#clear").onclick=async()=>{if(!confirm("Delete ALL messages and uploaded file
 $("#dbg").onclick=openDebug;$("#cl").onclick=()=>$("#admin").classList.remove("on");
 $("#admin").onclick=e=>{if(e.target.id==="admin")e.target.classList.remove("on")};
 addEventListener("keydown",e=>{if(e.ctrlKey&&e.shiftKey&&e.key.toLowerCase()==="d"){e.preventDefault();openDebug()}});
+/* phonk player (YouTube IFrame API) */
+const DEF=[{t:"NOCTURNE · arael (new wave & phonk mix)",v:"5gIySrUl5p4"},{t:"Drift Phonk Mix · Lithuanian Phonk",v:"R2_aXRq8Qds"},{t:"BEST Phonk music (playlist)",l:"PLkNxJuECtLXtDyUOXg6s-WUNBprMslM2Y"},{t:"Phonk playlist · Parsons Library",l:"PLU94rco57ZextsRtFgHC_dcqnR0d4GkMm"}];
+let custom=[];try{custom=JSON.parse(localStorage.getItem("phonk")||"[]")}catch(e){}
+let ytp=null,ytReady=false,cur=-1,pend=-1,ytLoading=false;
+const songs=()=>[...DEF,...custom];
+function plist(){$("#plist").innerHTML=songs().map((x,i)=>`<button class="trk ${i===cur?"on":""}" data-i="${i}"><span>${esc(x.t)}</span>${i>=DEF.length?`<i data-rm="${i-DEF.length}" title="Remove">✕</i>`:""}</button>`).join("")}
+function loadYT(){if(ytLoading)return;ytLoading=true;
+  window.onYouTubeIframeAPIReady=()=>{ytp=new YT.Player("yt",{width:"100%",height:"100%",playerVars:{playsinline:1,rel:0},events:{onReady:()=>{ytReady=true;if(pend>=0)play(pend)},onError:()=>toast("This video can't play here. Pick another or open it on YouTube.","err")}})};
+  const t=document.createElement("script");t.src="https://www.youtube.com/iframe_api";t.onerror=()=>{ytLoading=false;toast("Could not load the YouTube player. Check your connection.","err")};document.head.append(t)}
+function play(i){cur=i;pend=i;plist();if(!ytReady){loadYT();return}const x=songs()[i];
+  try{x.l?ytp.loadPlaylist({list:x.l,listType:"playlist"}):ytp.loadVideoById(x.v)}catch(e){fail("Could not start the song",e)}}
+function parseYT(u){u=u.trim();let l=(u.match(/[?&]list=([\w-]+)/)||[])[1];let v=(u.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/)||[])[1];
+  if(!v&&/^[\w-]{11}$/.test(u))v=u;return l&&!v?{l}:v?{v}:null}
+$("#mus").onclick=()=>{const m=$("#mp");m.classList.toggle("hide");if(!m.classList.contains("hide")){plist();loadYT()}};
+$("#mpx").onclick=()=>$("#mp").classList.add("hide");
+$("#plist").onclick=e=>{const r=e.target.closest("[data-rm]");if(r){e.stopPropagation();custom.splice(+r.dataset.rm,1);localStorage.setItem("phonk",JSON.stringify(custom));cur=-1;plist();return}
+  const b=e.target.closest("[data-i]");if(b)play(+b.dataset.i)};
+$("#ya").onclick=()=>{const r=parseYT($("#yu").value);if(!r)return toast("That doesn't look like a YouTube video or playlist link.","err");
+  custom.push({t:"Custom · "+(r.v||r.l).slice(0,11),...r});try{localStorage.setItem("phonk",JSON.stringify(custom))}catch(e){}
+  $("#yu").value="";plist();toast("Song added","ok")};
+$("#yu").onkeydown=e=>{if(e.key==="Enter")$("#ya").click()};
 boot();
 </script>
 </body>
