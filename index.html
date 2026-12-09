@@ -94,6 +94,7 @@ main{display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .cbtn{padding:.8rem;border-radius:14px;border:1px solid var(--line);background:transparent;font-size:1.3rem;font-weight:800;transition:.25s}
 .cbtn:hover{transform:translateY(-3px);border-color:var(--c);box-shadow:0 8px 24px rgba(53,224,255,.25)}
 .cbtn.on{border-color:var(--a);background:rgba(255,95,168,.14);box-shadow:0 0 22px rgba(255,95,168,.35)}
+textarea{width:100%;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.25);padding:.6rem;font:inherit;font-size:.7rem;word-break:break-all;color:var(--tx)}
 .hint{font-size:.78rem;color:var(--bad);text-align:left;margin:-.4rem 0 .9rem .2rem;min-height:1em}
 .chk{display:flex;gap:.5rem;align-items:flex-start;text-align:left;font-size:.78rem;color:var(--mut);margin-bottom:1rem;line-height:1.4}
 .chk input{margin-top:.15rem}
@@ -155,9 +156,15 @@ aside .logo,.me .dev,.me .who{display:none}
     <div id="up-only" hidden>
       <span class="lbl">Confirm password</span>
       <input id="pw2" type="password" maxlength="72" placeholder="Type the password again" autocomplete="new-password">
-      <label class="chk"><input type="checkbox" id="real"><span>I confirm this is my real full name. A teacher will check and approve my account before I can chat.</span></label>
+      <label class="chk"><input type="checkbox" id="real"><span>I confirm this is my real full name. My teacher will check it before adding my account.</span></label>
     </div>
     <p class="hint" id="hint" role="alert"></p>
+    <div id="code" hidden style="text-align:left;margin-bottom:1rem">
+      <b>✅ Your account code is ready</b>
+      <p class="sub" style="margin:.3rem 0 .6rem">Send this line to your teacher. It holds only a scrambled version of your password, never the password itself. Once your teacher adds it to the website you can log in.</p>
+      <textarea id="codetxt" readonly rows="4"></textarea>
+      <button class="ghost" id="copy" style="margin-top:.5rem;width:100%">Copy code</button>
+    </div>
     <button class="btn" id="go" style="width:100%">Log in</button>
     <p class="dev" style="margin-top:1.2rem">Crafted by <b>YATIK</b></p>
   </div>
@@ -217,8 +224,10 @@ aside .logo,.me .dev,.me .who{display:none}
 <div class="modal" id="admin">
   <div class="box glass">
     <div class="hd" style="padding:0 0 .8rem"><h2>Debug / Admin Panel</h2><button class="ghost" id="cl">✕</button></div>
-    <h3 style="margin:.4rem 0">Users &amp; permissions</h3>
+    <h3 style="margin:.4rem 0">Accounts</h3>
+    <p class="sub" style="margin:0 0 .6rem;text-align:left">Press a button to get the updated account line. Then paste it into <b>index.html</b> on GitHub (replace the old line) and commit.</p>
     <div id="ulist"></div>
+    <div id="helper"></div>
     <h3 style="margin:1rem 0 .5rem">Chat</h3>
     <button class="ghost bad" id="clear">Clear chat &amp; files of the class shown in chat</button>
     <p class="sub" style="margin-top:.8rem">Tip: teachers and admins can delete single messages or files with the ✕ / Delete buttons.</p>
@@ -235,6 +244,16 @@ aside .logo,.me .dev,.me .who{display:none}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
+/* ===== ACCOUNTS =====================================================
+   One line per person. Students create their line on the login page
+   (Create account) and send it to you. Paste it here and commit.
+   Format: ["Full Name","6A","Student",0,"salt","hash","ban"],
+     role  = "Student" or "Teacher"      admin = 1 or 0
+     ban   = ""  (not blocked)  |  "forever"  |  a date like "2026-12-20T18:00:00+05:30"
+   ================================================================= */
+const ROSTER=[
+];
+
 const SUPABASE_URL="https://pucxscmhvnlsyxpsowyh.supabase.co";
 const SUPABASE_ANON_KEY="sb_publishable_ydLTyu-mTq2HlWoVnDcnZg_UaBVhHdJ";
 const BUCKET="shared-files",MAX=50*1024*1024,CLASSES=["6A","6B"],DOMAIN="studyspace.app"; // DOMAIN: any domain; used only to build a hidden login email
@@ -276,7 +295,7 @@ if(!rm)requestAnimationFrame(f)}
 f()})();
 
 /* login */
-/* ---------- accounts: sign up / log in ---------- */
+/* ---------- accounts (stored in the ROSTER at the top of this file) ---------- */
 const BADW=/^(test|testing|admin|user|student|teacher|demo|fake|abc|abcd|xyz|asdf|qwerty|name|noname|anonymous|unknown|hello|none|null|idk|lol|bro|dude|hacker|full|first|last|surname|lastname|firstname)$/i;
 const fixName=s=>s.replace(/[‘’]/g,"'").trim().replace(/\s+/g," ").toLowerCase().replace(/(^|[ '-])([a-z])/g,(m,a,b)=>a+b.toUpperCase());
 function nameErr(n){
@@ -285,23 +304,22 @@ function nameErr(n){
   for(const w of n.split(" ")){
     if(BADW.test(w)||/(.)\1\1/i.test(w)||(w.length>3&&!/[aeiouy]/i.test(w)))return`"${w}" doesn't look like a real name.`}
   return""}
-const emailFor=(n,c)=>n.toLowerCase().replace(/[^a-z ]/g,"").trim().replace(/ +/g,".")+"."+c.toLowerCase()+"@"+DOMAIN;
-function authMsg(e){const d=e?.message||String(e||"");
-  if(/already (been )?registered|already exists/i.test(d))return`This name is already registered in ${cls}. Use "Log in" instead.`;
-  if(/invalid login credentials/i.test(d))return"Wrong name, class or password.";
-  if(d==="EMAILCONFIRM")return"Setup problem: turn OFF 'Confirm email' in Supabase (Authentication > Providers > Email).";
-  if(/email address.*invalid|invalid.*email/i.test(d))return"Supabase rejected the login email domain. Change DOMAIN in the code to a domain you own.";
-  if(/database error saving new user/i.test(d))return"Account rejected. Use your real full name and class 6A or 6B.";
-  if(/rate limit|too many/i.test(d))return"Too many tries. Wait a minute and try again.";
-  if(/Failed to fetch|NetworkError|Load failed/i.test(d))return"Cannot reach Supabase. Check your internet.";
-  if(/password/i.test(d)&&/short|least|weak/i.test(d))return"Password is too weak. Use at least 8 characters.";
-  return d||"Something went wrong."}
+const keyOf=(n,c)=>(n+"|"+c).toLowerCase();
+const isBlocked=u=>!!u?.blocked_until&&new Date(u.blocked_until)>new Date();
+const forever=u=>new Date(u.blocked_until).getFullYear()>=9000;
+const banVal=s=>!s?null:s==="forever"?"9999-12-31T00:00:00Z":(isNaN(new Date(s))?null:new Date(s).toISOString());
+const U=ROSTER.map(r=>({id:keyOf(r[0],r[1]),slug:keyOf(r[0],r[1]).replace(/[^a-z0-9]+/g,"-"),name:r[0],class:r[1],role:r[2],is_admin:!!r[3],salt:r[4],hash:r[5],blocked_until:banVal(r[6]),approved:true}));
+const enc=new TextEncoder();
+const b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function hashPw(pw,salt){const k=await crypto.subtle.importKey("raw",enc.encode(pw),"PBKDF2",false,["deriveBits"]);
+  return b64(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt,iterations:150000},k,256))}
 $$(".seg button").forEach(b=>b.onclick=()=>{mode=b.dataset.m;$$(".seg button").forEach(x=>x.classList.toggle("on",x===b));
-  $("#up-only").hidden=mode!=="up";$("#go").textContent=mode==="up"?"Create account":"Log in";
+  $("#up-only").hidden=mode!=="up";$("#code").hidden=true;$("#go").textContent=mode==="up"?"Create my account code":"Log in";
   $("#pw").autocomplete=mode==="up"?"new-password":"current-password";$("#hint").textContent=""});
 $$(".cbtn").forEach(b=>b.onclick=()=>{cls=b.dataset.c;$$(".cbtn").forEach(x=>x.classList.toggle("on",x===b))});
 $("#go").onclick=async()=>{
-  const n=fixName($("#nm").value),pw=$("#pw").value,h=$("#hint");h.textContent="";
+  const n=fixName($("#nm").value),pw=$("#pw").value,h=$("#hint");h.textContent="";$("#code").hidden=true;
   if(!CLASSES.includes(cls)){h.textContent="Choose class 6A or 6B.";return}
   const e=nameErr(n);if(e){h.textContent=e;return}
   if(pw.length<8){h.textContent="Password must be at least 8 characters.";return}
@@ -310,61 +328,50 @@ $("#go").onclick=async()=>{
     if(!$("#real").checked){h.textContent="Please confirm that this is your real name.";return}}
   $("#nm").value=n;$("#go").disabled=true;
   try{
-    const email=emailFor(n,cls);
+    const u=U.find(x=>x.id===keyOf(n,cls));
     if(mode==="up"){
-      const {data,error}=await db.auth.signUp({email,password:pw,options:{data:{name:n,class:cls}}});
-      if(error)throw error;if(!data.session)throw new Error("EMAILCONFIRM")}
-    else{const {error}=await db.auth.signInWithPassword({email,password:pw});if(error)throw error}
-    await enter()}
-  catch(err){h.textContent=authMsg(err)}
+      if(u)h.textContent=`${n} is already registered in ${cls}. Use "Log in".`;
+      else{const salt=crypto.getRandomValues(new Uint8Array(16));
+        $("#codetxt").value=JSON.stringify([n,cls,"Student",0,b64(salt),await hashPw(pw,salt),""])+",";$("#code").hidden=false}}
+    else if(!u)h.textContent=`No account for ${n} in ${cls} yet. Create an account and send the code to your teacher.`;
+    else if(await hashPw(pw,unb64(u.salt))!==u.hash)h.textContent="Wrong name, class or password.";
+    else{ls.set("user",u.id);await enter()}}
+  catch(err){h.textContent=err?.message||"Something went wrong."}
   $("#go").disabled=false};
+$("#copy").onclick=async()=>{const t=$("#codetxt");t.select();try{await navigator.clipboard.writeText(t.value)}catch(e){document.execCommand("copy")}toast("Copied. Send it to your teacher.","ok")};
 ["nm","pw","pw2"].forEach(i=>$("#"+i).onkeydown=e=>{if(e.key==="Enter")$("#go").click()});
-const logout=async()=>{clearInterval(poll);if(chan)db.removeChannel(chan);try{await db.auth.signOut()}catch(e){}location.reload()};
-$("#out").onclick=logout;$("#pout").onclick=logout;
+const logout=()=>{clearInterval(poll);clearInterval(cd);ls.set("user","");if(chan)db.removeChannel(chan);location.reload()};
+$("#out").onclick=logout;$("#pout").onclick=logout;$("#pchk").onclick=()=>location.reload();
 
-async function enter(){
-  const {data:{session}}=await db.auth.getSession();if(!session)return;
-  const {data,error}=await db.from("users").select("*").eq("id",session.user.id).maybeSingle();
-  if(error)throw error;
-  if(!data){await db.auth.signOut();throw new Error("Your account was removed. Ask your teacher.")}
-  me=data;$("#login").style.display="none";
-  if(isBlocked(me)){const f=forever(me);
-    showWait(f?"🚫 Banned permanently":"⏳ Temporarily banned",me,f?"An admin has banned your account permanently, so you can no longer use StudySpace. Contact your teacher if you think this is a mistake.":"An admin has temporarily banned your account. You can use StudySpace again on "+new Date(me.blocked_until).toLocaleString([],{dateStyle:"full",timeStyle:"short"})+".");
-    if(!f){const pc=$("#pcount"),tick=()=>{const l=new Date(me.blocked_until)-new Date();if(l<=0){clearInterval(cd);checkApproved();return}pc.textContent="Time left: "+fmtLeft(l)};tick();cd=setInterval(tick,1000)}
-    return}
-  if(!me.approved){showWait("⏳ Almost there",me,"Your account is waiting for a teacher to approve it. This page updates by itself.");return}
-  clearInterval(poll);$("#pending").style.display="none";start()}
-const isBlocked=u=>!!u?.blocked_until&&new Date(u.blocked_until)>new Date();
-const forever=u=>new Date(u.blocked_until).getFullYear()>=9000;
 let cd=null;
 const fmtLeft=ms=>{let s=Math.max(0,Math.floor(ms/1000));const d=Math.floor(s/86400);s%=86400;const h=Math.floor(s/3600);s%=3600;const m=Math.floor(s/60);s%=60;return(d?d+"d ":"")+(d||h?h+"h ":"")+m+"m "+s+"s"};
 function showWait(title,u,msg){clearInterval(cd);$("#pcount").textContent="";$("#ptitle").textContent=title;$("#pwho").textContent=`${u.name} · Class ${u.class}`;$("#pmsg").textContent=msg;
-  $("#app").style.display="none";$("#login").style.display="none";$("#pending").style.display="grid";clearInterval(poll);poll=setInterval(checkApproved,10000)}
-async function checkApproved(){try{await enter()}catch(e){clearInterval(poll);logout()}}
-$("#pchk").onclick=()=>checkApproved();
-async function boot(){try{const {data:{session}}=await db.auth.getSession();if(session)await enter()}catch(e){fail("Could not restore your session",e)}}
+  $("#app").style.display="none";$("#login").style.display="none";$("#pending").style.display="grid"}
+async function enter(){
+  const u=U.find(x=>x.id===ls.get("user"));if(!u)return;
+  me=u;$("#login").style.display="none";
+  if(isBlocked(me)){const f=forever(me);
+    showWait(f?"🚫 Banned permanently":"⏳ Temporarily banned",me,f?"An admin has banned your account permanently, so you can no longer use StudySpace. Contact your teacher if you think this is a mistake.":"An admin has temporarily banned your account. You can use StudySpace again on "+new Date(me.blocked_until).toLocaleString([],{dateStyle:"full",timeStyle:"short"})+".");
+    if(!f){const pc=$("#pcount"),tick=()=>{const l=new Date(me.blocked_until)-new Date();if(l<=0){clearInterval(cd);enter();return}pc.textContent="Time left: "+fmtLeft(l)};tick();cd=setInterval(tick,1000)}
+    return}
+  clearInterval(cd);$("#pending").style.display="none";start()}
+function boot(){if(U.some(u=>u.id===ls.get("user")))enter()}
 function paintWho(){$("#who").innerHTML=`<b>${esc(me.name)}</b> ${badge(me.role,me.is_admin)}<span class="badge" style="background:var(--c);color:#07153a">${esc(me.class)}</span>`}
 
 async function start(){
-  $("#app").style.display="grid";active=me.class;paintWho();
+  $("#app").style.display="grid";active=me.class;users=U;paintWho();
   $("#dbg").hidden=!isAdmin();
   const sel=$("#clsel");sel.hidden=!isMod();sel.value=active;
   sel.onchange=()=>{active=sel.value;loadMsgs();renderMembers()};
-  await Promise.all([loadUsers(),loadMsgs()]);
+  renderMembers();await loadMsgs();
   chan=db.channel("hub")
    .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages"},p=>{if(p.new.class===active&&!msgs.some(m=>m.id===p.new.id)){msgs.push(p.new);render()}})
    .on("postgres_changes",{event:"DELETE",schema:"public",table:"messages"},p=>{msgs=msgs.filter(m=>m.id!==p.old.id);render()})
-   .on("postgres_changes",{event:"*",schema:"public",table:"users"},()=>loadUsers())
    .subscribe(s=>{if(s==="CHANNEL_ERROR")toast("Realtime disconnected. Messages may be delayed.","err")});
 }
 
 /* data */
 async function loadMsgs(){const {data,error}=await db.from("messages").select("*").eq("class",active).order("created_at").limit(300);if(error)return fail("Could not load messages",error);msgs=data;render()}
-async function loadUsers(){const {data,error}=await db.from("users").select("*").order("created_at");if(error)return fail("Could not load members",error);users=data;
-  const m=users.find(u=>u.id===me.id);
-  if(!m){toast("Your account was removed.","err");return setTimeout(logout,1200)}
-  me=m;if(isBlocked(me)){if(chan)db.removeChannel(chan);return enter()}paintWho();$("#dbg").hidden=!isAdmin();$("#clsel").hidden=!isMod();
-  renderMembers();if($("#admin").classList.contains("on"))renderAdmin()}
 const pub=p=>db.storage.from(BUCKET).getPublicUrl(p).data.publicUrl;
 
 /* render */
@@ -389,16 +396,9 @@ function render(){
    <div style="display:flex;gap:.4rem"><a class="ghost" href="${u}" download="${esc(m.file_name)}" target="_blank" rel="noopener">⬇ Download</a>${isMod()||m.user_id===me.id?`<button class="ghost bad" data-del="${m.id}">Delete</button>`:""}</div></div>`}).join(""):`<div class="empty">📂 No files shared yet. Use 📎 in chat to upload.</div>`;
 }
 function renderMembers(){
-  const ok=users.filter(u=>u.approved&&(u.class===active||u.role==="Teacher"||u.is_admin));
-  $("#mcnt").textContent=ok.length+" members in "+active;
-  const pend=isMod()?users.filter(u=>!u.approved):[];
-  $("#pendbox").innerHTML=pend.length?`<div class="pend"><h3 style="margin-bottom:.6rem">⏳ Waiting for approval (${pend.length})</h3>${pend.map(u=>`<div class="urow"><span><b>${esc(u.name)}</b> <span class="badge Student">${esc(u.class)}</span></span><button class="ghost" data-ap="${u.id}">✓ Approve</button><button class="ghost bad" data-rj="${u.id}">✕ Reject</button></div>`).join("")}</div>`:"";
-  $("#mlist").innerHTML=ok.map(u=>`<div class="mem"><div class="av">${esc(u.name[0].toUpperCase())}</div><div style="flex:1"><b>${esc(u.name)}</b>${badge(u.role,u.is_admin)}<span class="badge" style="background:var(--c);color:#07153a">${esc(u.class)}</span><div class="sub" style="margin:0;font-size:.72rem">Joined ${time(u.created_at)}</div></div>${u.id===me.id?'<span class="dot" title="You"></span>':""}</div>`).join("")}
-document.addEventListener("click",async e=>{
-  const a=e.target.closest("[data-ap]"),r=e.target.closest("[data-rj]");
-  if(a){const {error}=await db.from("users").update({approved:true}).eq("id",a.dataset.ap);if(error)return fail("Could not approve",error);toast("Approved","ok");loadUsers()}
-  if(r){const u=users.find(x=>x.id===r.dataset.rj);if(!u||!confirm("Reject and remove "+u.name+"?"))return;
-    const {error}=await db.rpc("remove_user",{uid:u.id});if(error)return fail("Could not remove",error);toast("Removed","ok");loadUsers()}});
+  const ok=U.filter(u=>!isBlocked(u)&&(u.class===active||u.role==="Teacher"||u.is_admin));
+  $("#mcnt").textContent=ok.length+" members in "+active;$("#pendbox").innerHTML="";
+  $("#mlist").innerHTML=ok.length?ok.map(u=>`<div class="mem"><div class="av">${esc(u.name[0].toUpperCase())}</div><div style="flex:1"><b>${esc(u.name)}</b>${badge(u.role,u.is_admin)}<span class="badge" style="background:var(--c);color:#07153a">${esc(u.class)}</span></div>${u.id===me.id?'<span class="dot" title="You"></span>':""}</div>`).join(""):'<div class="empty">No members yet.</div>'}
 
 /* delete */
 async function delMsg(id){const m=msgs.find(x=>x.id===id);if(!m||!confirm("Delete this "+(m.file_path?"file/":"")+"message?"))return;
@@ -418,7 +418,7 @@ $("#fi").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)re
   if(f.size>MAX)return toast(`File too large (${size(f.size)}). Max is 50 MB.`,"err");
   const st=$("#upst");st.innerHTML=`Uploading ${esc(f.name)} (${size(f.size)})… <div id="bar"></div>`;
   let w=5,iv=setInterval(()=>{w=Math.min(90,w+Math.random()*9);const b=$("#bar");if(b)b.style.width=w+"%"},350);
-  try{const path=`${me.id}/${Date.now()}_${f.name.replace(/[^\w.\-]/g,"_")}`;
+  try{const path=`${me.slug}/${Date.now()}_${f.name.replace(/[^\w.\-]/g,"_")}`;
     const {error}=await db.storage.from(BUCKET).upload(path,f,{contentType:f.type||undefined,upsert:false});if(error)throw error;
     $("#bar").style.width="100%";
     await send({file_path:path,file_name:f.name,file_type:f.type||"application/octet-stream",file_size:f.size});toast("Uploaded","ok")}
@@ -428,32 +428,32 @@ $("#fi").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)re
 $$(".tab").forEach(b=>b.onclick=()=>{$$(".tab,.pane").forEach(x=>x.classList.remove("on"));b.classList.add("on");$("#p-"+b.dataset.t).classList.add("on")});
 
 /* debug / admin */
-/* admin panel (only for admins; real checks are enforced by the database) */
-function openDebug(){if(!isAdmin())return toast("Admins only.","err");renderAdmin();$("#admin").classList.add("on")}
+/* admin panel: builds the updated account line to paste into index.html on GitHub */
+const banStr=u=>!u.blocked_until?"":forever(u)?"forever":u.blocked_until;
+const lineOf=(u,o={})=>JSON.stringify([u.name,u.class,o.role??u.role,(o.admin??u.is_admin)?1:0,u.salt,u.hash,o.ban??banStr(u)])+",";
+function openDebug(){if(!isAdmin())return toast("Admins only.","err");$("#helper").innerHTML="";renderAdmin();$("#admin").classList.add("on")}
 function renderAdmin(){
-  $("#ulist").innerHTML=users.map(u=>{const s=u.id===me.id?"disabled":"";return`<div class="urow"><span><b>${esc(u.name)}</b> <span class="badge Student">${esc(u.class)}</span>${badge(u.role,u.is_admin)}${u.approved?"":' <span class="badge" style="background:#ffb347;color:#2a1b00">Pending</span>'}${isBlocked(u)?` <span class="badge" style="background:var(--bad);color:#fff">Blocked${forever(u)?"":" until "+new Date(u.blocked_until).toLocaleDateString()}</span>`:""}</span>
-    <button class="ghost" data-tch="${u.id}" ${s}>${u.role==="Teacher"?"Make Student":"Make Teacher"}</button>
-    ${isBlocked(u)?`<button class="ghost" data-unb="${u.id}">Unblock</button>`:`<button class="ghost bad" data-blk="${u.id}" ${s||u.is_admin?"disabled":""}>Block</button>`}
-    <button class="tg ${u.is_admin?"on":""}" data-adm="${u.id}" title="Admin" aria-label="Toggle admin for ${esc(u.name)}" ${s}></button>
-    <button class="ghost bad" data-rem="${u.id}" title="Delete account permanently" ${s}>✕</button></div>`}).join("")}
-$("#ulist").onclick=async e=>{
-  const t=e.target.closest("[data-tch]"),a=e.target.closest("[data-adm]"),r=e.target.closest("[data-rem]"),b=e.target.closest("[data-blk]"),ub=e.target.closest("[data-unb]");
-  try{
-    if(t){const u=users.find(x=>x.id===t.dataset.tch),role=u.role==="Teacher"?"Student":"Teacher";
-      const {error}=await db.from("users").update({role,approved:true}).eq("id",u.id);if(error)throw error;toast(`${u.name} is now a ${role}`,"ok")}
-    else if(a){const u=users.find(x=>x.id===a.dataset.adm);
-      const {error}=await db.from("users").update({is_admin:!u.is_admin,approved:true}).eq("id",u.id);if(error)throw error;toast(`${u.name}: admin ${u.is_admin?"removed":"granted"}`,"ok")}
-    else if(r){const u=users.find(x=>x.id===r.dataset.rem);if(!confirm(`Permanently DELETE ${u.name}\'s account and all their messages? (Use Block instead to keep it.)`))return;
-      const {error}=await db.rpc("remove_user",{uid:u.id});if(error)throw error;toast("Account removed","ok")}
-    else if(b){const u=users.find(x=>x.id===b.dataset.blk);
-      const d=prompt(`Block ${u.name}.\nHow many days? Enter 0 to block permanently.`,"7");if(d===null)return;
-      const n=Number(d);if(d.trim()===""||!Number.isFinite(n)||n<0)return toast("Enter a number of days (0 = permanent).","err");
-      const until=n===0?"9999-12-31T00:00:00Z":new Date(Date.now()+n*864e5).toISOString();
-      const {error}=await db.from("users").update({blocked_until:until}).eq("id",u.id);if(error)throw error;toast(`${u.name} blocked ${n===0?"permanently":"for "+n+" day(s)"}`,"ok")}
-    else if(ub){const u=users.find(x=>x.id===ub.dataset.unb);
-      const {error}=await db.from("users").update({blocked_until:null}).eq("id",u.id);if(error)throw error;toast(`${u.name} unblocked`,"ok")}
-    else return;
-    loadUsers()}catch(err){fail("Could not change that",err)}};
+  $("#ulist").innerHTML=U.length?U.map(u=>`<div class="urow"><span><b>${esc(u.name)}</b> <span class="badge Student">${esc(u.class)}</span>${badge(u.role,u.is_admin)}${isBlocked(u)?` <span class="badge" style="background:var(--bad);color:#fff">Blocked${forever(u)?"":" until "+new Date(u.blocked_until).toLocaleDateString()}</span>`:""}</span>
+    ${isBlocked(u)?`<button class="ghost" data-unb="${u.id}">Unblock</button>`:`<button class="ghost bad" data-blk="${u.id}" ${u.is_admin?"disabled":""}>Block</button>`}
+    <button class="ghost" data-tch="${u.id}" ${u.id===me.id?"disabled":""}>${u.role==="Teacher"?"Make Student":"Make Teacher"}</button>
+    <button class="ghost bad" data-rem="${u.id}" ${u.id===me.id?"disabled":""}>Delete</button></div>`).join(""):'<p class="sub">No accounts yet.</p>'}
+function helper(title,u,line,old){
+  $("#helper").innerHTML=`<div class="pend" style="margin-top:.8rem;border:1px solid var(--line);border-radius:12px"><b>${esc(title)}</b>
+    <p class="sub" style="margin:.4rem 0;text-align:left">${line?"Replace the line for "+esc(u.name)+" in <b>index.html</b> with this one:":"Delete this whole line from <b>index.html</b>:"}</p>
+    <textarea readonly rows="4" id="hl">${esc(line||old)}</textarea>
+    <button class="ghost" id="hcopy" style="margin-top:.5rem">Copy</button></div>`;
+  $("#hcopy").onclick=async()=>{const t=$("#hl");t.select();try{await navigator.clipboard.writeText(t.value)}catch(e){document.execCommand("copy")}toast("Copied","ok")};
+  $("#helper").scrollIntoView({behavior:"smooth",block:"nearest"})}
+$("#ulist").onclick=e=>{
+  const g=a=>{const el=e.target.closest("["+a+"]");return el&&U.find(x=>x.id===el.getAttribute(a))};
+  let u;
+  if(u=g("data-blk")){
+    const d=prompt(`Block ${u.name}.\nHow many days? Enter 0 to block permanently.`,"7");if(d===null)return;
+    const n=Number(d);if(d.trim()===""||!Number.isFinite(n)||n<0)return toast("Enter a number of days (0 = permanent).","err");
+    helper(n===0?"Block permanently":`Block for ${n} day(s)`,u,lineOf(u,{ban:n===0?"forever":new Date(Date.now()+n*864e5).toISOString()}))}
+  else if(u=g("data-unb"))helper("Unblock",u,lineOf(u,{ban:""}))
+  else if(u=g("data-tch")){const r=u.role==="Teacher"?"Student":"Teacher";helper("Make "+r,u,lineOf(u,{role:r}))}
+  else if(u=g("data-rem"))helper("Delete account (permanent)",u,"",lineOf(u))};
 $("#clear").onclick=async()=>{if(!confirm("Delete ALL messages and files of class "+active+"? This cannot be undone."))return;
   try{const paths=msgs.filter(m=>m.file_path).map(m=>m.file_path);if(paths.length){const r=await db.storage.from(BUCKET).remove(paths);if(r.error)throw r.error}
     const {error}=await db.from("messages").delete().eq("class",active);if(error)throw error;msgs=[];render();toast("Chat cleared","ok")}catch(e){fail("Clear failed",e)}};
