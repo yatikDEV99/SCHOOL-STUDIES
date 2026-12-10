@@ -100,6 +100,7 @@ textarea{width:100%;border-radius:12px;border:1px solid var(--line);background:r
 .pend{padding:1rem 1.2rem;border-bottom:1px solid var(--line)}
 select.ghost option{background:#16123a;color:#ece9ff}
 button:disabled{opacity:.45;cursor:not-allowed}
+[hidden]{display:none!important}
 /* modal */
 .modal{position:fixed;inset:0;background:rgba(5,3,20,.7);display:none;place-items:center;padding:1rem;z-index:20}
 .modal.on{display:grid}
@@ -182,7 +183,7 @@ aside .logo,.me .dev,.me .who{display:none}
       <div class="row">
         <button class="ghost" id="theme" title="Toggle theme">🌓</button>
         <button class="ghost" id="mus" title="Phonk player">🎧</button>
-        <button class="ghost" id="dbg" hidden title="Debug menu (Ctrl+Shift+D)">⚙️</button>
+        <button class="ghost" id="dbg" hidden title="Admin panel (Ctrl+Shift+D)">🛡️ Admin</button>
         <button class="ghost" id="out" title="Log out">⎋</button>
       </div>
       <div class="dev">Built by <b>YATIK</b></div>
@@ -190,7 +191,7 @@ aside .logo,.me .dev,.me .who{display:none}
   </aside>
   <main class="glass">
     <section class="pane on" id="p-chat">
-      <div class="hd"><h2 id="ctitle">Live Chat</h2><div style="display:flex;gap:.6rem;align-items:center"><select id="clsel" class="ghost" hidden aria-label="Choose class"><option value="6A">Class 6A</option><option value="6B">Class 6B</option></select><span class="sub" style="margin:0" id="cnt"></span></div></div>
+      <div class="hd"><h2 id="ctitle">Live Chat</h2><div style="display:flex;gap:.6rem;align-items:center"><div class="seg" id="clsw" hidden style="margin:0;width:150px" aria-label="Choose class"><button data-k="6A" class="on">6A</button><button data-k="6B">6B</button></div><span class="sub" style="margin:0" id="cnt"></span></div></div>
       <div class="list" id="msgs"></div>
       <div id="upst"></div>
       <div class="composer">
@@ -212,11 +213,20 @@ aside .logo,.me .dev,.me .who{display:none}
   </main>
 </div>
 
+<div class="modal" id="apw">
+  <div class="box glass" style="width:min(380px,100%)">
+    <div class="hd" style="padding:0 0 .8rem"><h2>🛡️ Admin access</h2><button class="ghost" id="apcl">✕</button></div>
+    <span class="lbl">Admin password</span>
+    <input id="apin" type="password" maxlength="72" placeholder="Enter admin password" autocomplete="off">
+    <p class="hint" id="aphint" role="alert"></p>
+    <button class="btn" id="apgo" style="width:100%">Unlock</button>
+  </div>
+</div>
 <div class="modal" id="admin">
   <div class="box glass">
     <div class="hd" style="padding:0 0 .8rem"><h2>Debug / Admin Panel</h2><button class="ghost" id="cl">✕</button></div>
     <h3 style="margin:.4rem 0">Accounts</h3>
-    <p class="sub" style="margin:0 0 .6rem;text-align:left">Accounts created on the site update instantly. Accounts that are still listed in the ROSTER inside <b>index.html</b> show a line to paste there instead.</p>
+    <p class="sub" style="margin:0 0 .6rem;text-align:left">Only the owner can open this panel. Changes apply instantly. Teachers can already delete messages and files and kick members from the Members tab.</p>
     <div id="ulist"></div>
     <div id="helper"></div>
     <h3 style="margin:1rem 0 .5rem">Chat</h3>
@@ -249,10 +259,13 @@ const ROSTER=[
 const SUPABASE_URL="https://pucxscmhvnlsyxpsowyh.supabase.co";
 const SUPABASE_ANON_KEY="sb_publishable_ydLTyu-mTq2HlWoVnDcnZg_UaBVhHdJ";
 const BUCKET="shared-files",MAX=50*1024*1024,CLASSES=["6A","6B"],DOMAIN="studyspace.app";
+/* Owner = the one and only admin. Admin tools unlock with a password (stored only as a salted hash). */
+const OWNER_ID="yatik anand|6a";
+const ADMIN_SALT="pkeIS+D44vuIq+xMUM/0Cw==",ADMIN_HASH="dZ4AVGgxF9BoR8uG0m2UCshjQFuXoPmuP94ZGOuzDCQ=";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let me=null,mode="in",cls="6A",active="6A",msgs=[],users=[],chan=null,poll=null;
+let me=null,mode="in",cls="6A",active="6A",msgs=[],users=[],chan=null,poll=null,adminOn=false;
 const ls={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}};
 
 function toast(t,k=""){const e=document.createElement("div");e.className="toast "+k;e.textContent=t;$("#toasts").append(e);setTimeout(()=>e.remove(),4200)}
@@ -267,8 +280,9 @@ const time=d=>new Date(d).toLocaleString([],{month:"short",day:"numeric",hour:"2
 const ico=m=>{const e=(m.file_name||"").split(".").pop().toLowerCase();return /^pdf$/.test(e)?"📕":/^docx?$|^odt$|^rtf$/.test(e)?"📘":/^pptx?$|^odp$/.test(e)?"📙":/^xlsx?$|^csv$|^ods$/.test(e)?"📗":/^(zip|rar|7z|tar|gz)$/.test(e)?"🗜️":/^(mp3|wav|ogg|m4a)$/.test(e)?"🎵":/^txt$|^md$/.test(e)?"📝":"📄"};
 const kind=t=>(t||"").startsWith("image/")?"img":(t||"").startsWith("video/")?"vid":"doc";
 const badge=(r,a)=>`<span class="badge ${r}">${r}</span>${a?'<span class="badge adm">Admin</span>':""}`;
-const isAdmin=()=>!!me?.is_admin;
-const isMod=()=>!!me&&(me.is_admin||me.role==="Teacher");
+const isOwner=()=>!!me&&me.id===OWNER_ID;
+const isAdmin=()=>isOwner()&&adminOn;
+const isMod=()=>!!me&&(isOwner()||me.role==="Teacher");
 
 /* theme */
 const th=ls.get("theme")||"dark";document.documentElement.dataset.theme=th;
@@ -299,8 +313,8 @@ const keyOf=(n,c)=>(n+"|"+c).toLowerCase();
 const isBlocked=u=>!!u?.blocked_until&&new Date(u.blocked_until)>new Date();
 const forever=u=>new Date(u.blocked_until).getFullYear()>=9000;
 const banVal=s=>!s?null:s==="forever"?"9999-12-31T00:00:00Z":(isNaN(new Date(s))?null:new Date(s).toISOString());
-/* accounts from the Supabase "accounts" table (never admins) */
-const toU=r=>({id:r.id,slug:r.id.replace(/[^a-z0-9]+/g,"-"),name:r.name,class:r.class,role:r.role,is_admin:false,salt:r.salt,hash:r.hash,blocked_until:r.blocked_until,approved:true,db:true});
+/* accounts from the Supabase "accounts" table (only the owner is an admin) */
+const toU=r=>({id:r.id,slug:r.id.replace(/[^a-z0-9]+/g,"-"),name:r.name,class:r.class,role:r.id===OWNER_ID?"Teacher":r.role,is_admin:r.id===OWNER_ID,salt:r.salt,hash:r.hash,blocked_until:r.blocked_until,approved:true,db:true});
 /* accounts from the ROSTER above (can be admins) */
 const ROSTER_U=ROSTER.map(r=>({id:keyOf(r[0],r[1]),slug:keyOf(r[0],r[1]).replace(/[^a-z0-9]+/g,"-"),name:r[0],class:r[1],role:r[2],is_admin:!!r[3],salt:r[4],hash:r[5],blocked_until:banVal(r[6]),approved:true}));
 let U=[...ROSTER_U];
@@ -325,6 +339,7 @@ $("#go").onclick=async()=>{
   const e=nameErr(n);if(e){h.textContent=e;return}
   if(pw.length<8){h.textContent="Password must be at least 8 characters.";return}
   if(mode==="up"&&pw!==$("#pw2").value){h.textContent="The two passwords don't match.";return}
+  if(mode==="up"&&n.toLowerCase()==="yatik anand"&&keyOf(n,cls)!==OWNER_ID){h.textContent="That name is reserved.";return}
   $("#nm").value=n;$("#go").disabled=true;
   try{
     await loadAccounts();
@@ -363,16 +378,22 @@ function paintWho(){$("#who").innerHTML=`<b>${esc(me.name)}</b> ${badge(me.role,
 
 async function start(){
   $("#app").style.display="grid";active=me.class;users=U;paintWho();
-  $("#dbg").hidden=!isAdmin();
-  const sel=$("#clsel");sel.hidden=!isMod();sel.value=active;
-  sel.onchange=()=>{active=sel.value;loadMsgs();renderMembers()};
+  try{adminOn=isOwner()&&sessionStorage.getItem("adm")==="1"}catch(e){adminOn=false}
+  $("#dbg").hidden=!isOwner();
+  $("#clsw").hidden=!isMod();$$("#clsw button").forEach(b=>b.classList.toggle("on",b.dataset.k===active));
   renderMembers();await loadMsgs();
   chan=db.channel("hub")
    .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages"},p=>{if(p.new.class===active&&!msgs.some(m=>m.id===p.new.id)){msgs.push(p.new);render()}})
    .on("postgres_changes",{event:"DELETE",schema:"public",table:"messages"},p=>{msgs=msgs.filter(m=>m.id!==p.old.id);render()})
    .subscribe(s=>{if(s==="CHANNEL_ERROR")toast("Realtime disconnected. Messages may be delayed.","err")});
   /* keep the member list fresh as new students sign up */
-  poll=setInterval(async()=>{if(await loadAccounts())renderMembers()},30000);
+  poll=setInterval(async()=>{if(!await loadAccounts())return;
+    const nu=U.find(x=>x.id===me.id);
+    if(!nu){clearInterval(poll);toast("Your account was removed.","err");setTimeout(logout,1500);return}
+    if(isBlocked(nu)){location.reload();return}
+    const roleChanged=nu.role!==me.role;me=nu;
+    if(roleChanged){paintWho();$("#clsw").hidden=!isMod();if(!isMod()&&active!==me.class)setClass(me.class);else render()}
+    renderMembers()},30000);
 }
 
 /* data */
@@ -403,7 +424,7 @@ function render(){
 function renderMembers(){
   const ok=U.filter(u=>!isBlocked(u)&&(u.class===active||u.role==="Teacher"||u.is_admin));
   $("#mcnt").textContent=ok.length+" members in "+active;$("#pendbox").innerHTML="";
-  $("#mlist").innerHTML=ok.length?ok.map(u=>`<div class="mem"><div class="av">${esc(u.name[0].toUpperCase())}</div><div style="flex:1"><b>${esc(u.name)}</b>${badge(u.role,u.is_admin)}<span class="badge" style="background:var(--c);color:#07153a">${esc(u.class)}</span></div>${u.id===me.id?'<span class="dot" title="You"></span>':""}</div>`).join(""):'<div class="empty">No members yet.</div>'}
+  $("#mlist").innerHTML=ok.length?ok.map(u=>`<div class="mem"><div class="av">${esc(u.name[0].toUpperCase())}</div><div style="flex:1"><b>${esc(u.name)}</b>${badge(u.role,u.is_admin)}<span class="badge" style="background:var(--c);color:#07153a">${esc(u.class)}</span></div>${isMod()&&u.id!==OWNER_ID&&u.id!==me.id?`<button class="ghost bad" data-kick="${u.id}">Kick</button>`:""}${u.id===me.id?'<span class="dot" title="You"></span>':""}</div>`).join(""):'<div class="empty">No members yet.</div>'}
 
 /* delete */
 async function delMsg(id){const m=msgs.find(x=>x.id===id);if(!m||!confirm("Delete this "+(m.file_path?"file/":"")+"message?"))return;
@@ -411,6 +432,19 @@ async function delMsg(id){const m=msgs.find(x=>x.id===id);if(!m||!confirm("Delet
     const {error}=await db.from("messages").delete().eq("id",id);if(error)throw error;
     msgs=msgs.filter(x=>x.id!==id);render();toast("Deleted","ok")}catch(e){fail("Delete failed",e)}}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-del]");if(b)delMsg(b.dataset.del)});
+
+/* class switch (teachers and owner can view both classes) */
+function setClass(k){active=k;$$("#clsw button").forEach(b=>b.classList.toggle("on",b.dataset.k===k));loadMsgs();renderMembers()}
+$("#clsw").onclick=e=>{const b=e.target.closest("[data-k]");if(b&&isMod()&&b.dataset.k!==active)setClass(b.dataset.k)};
+
+/* kick a member (teachers and owner; the owner can never be kicked) */
+async function kick(id){const u=U.find(x=>x.id===id);
+  if(!u||id===OWNER_ID||id===me.id||!isMod())return;
+  if(!u.db)return toast("This account is fixed in the ROSTER and can't be kicked here.","err");
+  if(!confirm("Kick "+u.name+" ("+u.class+")? Their account will be deleted."))return;
+  const {error}=await db.from("accounts").delete().eq("id",id);if(error)return fail("Kick failed",error);
+  await loadAccounts();renderMembers();if($("#admin").classList.contains("on"))renderAdmin();toast(u.name+" was kicked","ok")}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-kick]");if(b)kick(b.dataset.kick)});
 
 /* send */
 async function send(extra={}){const t=$("#in").value.trim();if(!t&&!extra.file_path)return;
@@ -435,12 +469,26 @@ $$(".tab").forEach(b=>b.onclick=()=>{$$(".tab,.pane").forEach(x=>x.classList.rem
 /* debug / admin */
 const banStr=u=>!u.blocked_until?"":forever(u)?"forever":u.blocked_until;
 const lineOf=(u,o={})=>JSON.stringify([u.name,u.class,o.role??u.role,(o.admin??u.is_admin)?1:0,u.salt,u.hash,o.ban??banStr(u)])+",";
-function openDebug(){if(!isAdmin())return toast("Admins only.","err");$("#helper").innerHTML="";loadAccounts().then(renderAdmin);renderAdmin();$("#admin").classList.add("on")}
+function openDebug(){
+  if(!isOwner())return toast("Admins only.","err");
+  if(!adminOn){$("#aphint").textContent="";$("#apin").value="";$("#apw").classList.add("on");setTimeout(()=>$("#apin").focus(),50);return}
+  $("#helper").innerHTML="";loadAccounts().then(renderAdmin);renderAdmin();$("#admin").classList.add("on")}
+let apTries=0,apLock=0;
+async function unlockAdmin(){const h=$("#aphint");
+  if(Date.now()<apLock){h.textContent="Too many attempts. Wait 30 seconds.";return}
+  let ok=false;try{ok=await hashPw($("#apin").value,unb64(ADMIN_SALT))===ADMIN_HASH}catch(e){}
+  if(!ok){apTries++;if(apTries>=5){apLock=Date.now()+30000;apTries=0}h.textContent="Wrong admin password.";return}
+  apTries=0;adminOn=true;try{sessionStorage.setItem("adm","1")}catch(e){}
+  $("#apw").classList.remove("on");$("#apin").value="";toast("Admin unlocked","ok");openDebug()}
+$("#apgo").onclick=unlockAdmin;
+$("#apin").onkeydown=e=>{if(e.key==="Enter")unlockAdmin()};
+$("#apcl").onclick=()=>$("#apw").classList.remove("on");
+$("#apw").onclick=e=>{if(e.target.id==="apw")e.target.classList.remove("on")};
 function renderAdmin(){
   $("#ulist").innerHTML=U.length?U.map(u=>`<div class="urow"><span><b>${esc(u.name)}</b> <span class="badge Student">${esc(u.class)}</span>${badge(u.role,u.is_admin)}${isBlocked(u)?` <span class="badge" style="background:var(--bad);color:#fff">Blocked${forever(u)?"":" until "+new Date(u.blocked_until).toLocaleDateString()}</span>`:""}</span>
     ${isBlocked(u)?`<button class="ghost" data-unb="${u.id}">Unblock</button>`:`<button class="ghost bad" data-blk="${u.id}" ${u.is_admin?"disabled":""}>Block</button>`}
-    <button class="ghost" data-tch="${u.id}" ${u.id===me.id?"disabled":""}>${u.role==="Teacher"?"Make Student":"Make Teacher"}</button>
-    <button class="ghost bad" data-rem="${u.id}" ${u.id===me.id?"disabled":""}>Delete</button></div>`).join(""):'<p class="sub">No accounts yet.</p>'}
+    <button class="ghost" data-tch="${u.id}" ${u.id===OWNER_ID?"disabled":""}>${u.role==="Teacher"?"Make Student":"Make Teacher"}</button>
+    <button class="ghost bad" data-rem="${u.id}" ${u.id===OWNER_ID?"disabled":""}>Delete</button></div>`).join(""):'<p class="sub">No accounts yet.</p>'}
 function helper(title,u,line,old){
   $("#helper").innerHTML=`<div class="pend" style="margin-top:.8rem;border:1px solid var(--line);border-radius:12px"><b>${esc(title)}</b>
     <p class="sub" style="margin:.4rem 0;text-align:left">${line?"Replace the line for "+esc(u.name)+" in <b>index.html</b> with this one:":"Delete this whole line from <b>index.html</b>:"}</p>
