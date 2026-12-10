@@ -16,10 +16,14 @@ h1,h2,h3,.jp{font-family:'Zen Maru Gothic','Sora',sans-serif}
 .neb{position:fixed;inset:-20%;z-index:-3;background:radial-gradient(40% 35% at 20% 25%,rgba(255,95,168,.28),transparent 70%),radial-gradient(45% 40% at 80% 30%,rgba(124,107,255,.32),transparent 70%),radial-gradient(40% 40% at 55% 85%,rgba(53,224,255,.22),transparent 70%);animation:drift 28s ease-in-out infinite alternate}
 :root[data-theme=light] #sky{opacity:.25}
 @keyframes drift{to{transform:translate3d(4%,-3%,0) rotate(6deg) scale(1.08)}}
+.neb{will-change:transform}
+.neb2{position:fixed;inset:-25%;z-index:-3;pointer-events:none;will-change:transform,opacity;background:radial-gradient(35% 30% at 70% 70%,rgba(255,95,168,.2),transparent 70%),radial-gradient(30% 35% at 15% 75%,rgba(53,224,255,.18),transparent 70%),radial-gradient(28% 28% at 85% 15%,rgba(124,107,255,.22),transparent 70%);animation:drift2 36s ease-in-out infinite alternate,breathe 9s ease-in-out infinite}
+@keyframes drift2{from{transform:translate3d(-3%,2%,0) rotate(-4deg) scale(1.05)}to{transform:translate3d(3%,-4%,0) rotate(5deg) scale(1.12)}}
+@keyframes breathe{50%{opacity:.55}}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;border:0}
 :focus-visible{outline:2px solid var(--c);outline-offset:2px}
-.glass{background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-radius:18px}
+.glass{background:var(--panel);border:1px solid var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:18px}
 .btn{background:var(--g);background-size:160% 100%;color:#fff;font-weight:600;padding:.7rem 1.1rem;border-radius:12px;transition:transform .2s,box-shadow .2s,background-position .4s}
 .btn:hover{transform:translateY(-2px) scale(1.03);box-shadow:0 8px 26px rgba(255,95,168,.45);background-position:100% 0}
 .btn:active{transform:scale(.97)}
@@ -140,7 +144,7 @@ aside .logo,.me .dev,.me .who{display:none}
 </style>
 </head>
 <body>
-<div class="neb"></div><canvas id="sky"></canvas>
+<div class="neb"></div><div class="neb2"></div><canvas id="sky"></canvas>
 
 <section id="login">
   <div class="card glass">
@@ -289,17 +293,57 @@ const isMod=()=>!!me&&(isOwner()||me.role==="Teacher");
 const th=ls.get("theme")||"dark";document.documentElement.dataset.theme=th;
 $("#theme").onclick=()=>{const n=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=n;ls.set("theme",n)};
 
-/* animated galaxy: light canvas starfield */
-(()=>{const c=$("#sky"),x=c.getContext("2d");let w,h,S=[],run=true;
-const rs=()=>{w=c.width=innerWidth;h=c.height=innerHeight;S=Array.from({length:Math.min(110,w*h/14000|0)},()=>({x:Math.random()*w,y:Math.random()*h,r:Math.random()*1.6+.3,v:Math.random()*.25+.05,p:Math.random()*6,t:Math.random()<.15}))};
-rs();addEventListener("resize",rs);
-document.addEventListener("visibilitychange",()=>{run=!document.hidden;if(run)f()});
+/* animated galaxy: 3-layer parallax starfield + shooting stars.
+   Optimised: ~40fps cap, DPR cap, fillRect for tiny stars, pauses when the tab is hidden,
+   fewer stars on weak devices, static frame with reduced-motion. */
+(()=>{const c=$("#sky"),x=c.getContext("2d");
 const rm=matchMedia("(prefers-reduced-motion:reduce)").matches;
-function f(t=0){if(!run)return;x.clearRect(0,0,w,h);for(const s of S){const a=.45+.55*Math.sin(t/700+s.p);x.globalAlpha=a;x.fillStyle=s.t?"#ff9ad0":"#cfd0ff";x.beginPath();x.arc(s.x,s.y,s.r,0,6.3);x.fill();
-if(s.t){x.strokeStyle="#ff9ad0";x.lineWidth=.6;x.beginPath();x.moveTo(s.x-s.r*4,s.y);x.lineTo(s.x+s.r*4,s.y);x.moveTo(s.x,s.y-s.r*4);x.lineTo(s.x,s.y+s.r*4);x.stroke()}
-if(!rm){s.y-=s.v;if(s.y<-5){s.y=h+5;s.x=Math.random()*w}}}
-if(!rm)requestAnimationFrame(f)}
-f()})();
+const weak=(navigator.hardwareConcurrency||4)<=2;
+const COL=["#cfd0ff","#ff9ad0","#9fe9ff"];
+let w=0,h=0,S=[],sh=[],run=true,raf=0,last=0,nextShoot=3000,px=0,py=0,tx=0,ty=0;
+function mk(){const n=Math.round(Math.min(140,w*h/11000)*(weak?.55:1));
+  S=Array.from({length:n},(_,i)=>{const l=i%3;
+    return{x:Math.random()*w,y:Math.random()*h,l,
+      r:[.55,.95,1.5][l]*(Math.random()*.6+.7),
+      v:[.03,.08,.17][l]*(Math.random()*.5+.75),
+      p:Math.random()*6.3,s:Math.random()*1.3+.5,
+      c:Math.random()<.2?(Math.random()<.5?1:2):0,
+      cross:l===2&&Math.random()<.35}})}
+function rs(){const d=Math.min(devicePixelRatio||1,1.5);w=innerWidth;h=innerHeight;
+  c.width=Math.round(w*d);c.height=Math.round(h*d);x.setTransform(d,0,0,d,0,0);mk();if(rm)draw(1200,16)}
+function draw(t,dt){
+  x.clearRect(0,0,w,h);
+  px+=(tx-px)*.05;py+=(ty-py)*.05;
+  const k=dt/16.7;
+  for(const s of S){
+    const a=.35+.65*(.5+.5*Math.sin(t/1000*s.s+s.p));
+    const X=s.x+px*(s.l+1)*6,Y=s.y+py*(s.l+1)*6;
+    x.globalAlpha=a;x.fillStyle=COL[s.c];
+    if(s.r<1.1)x.fillRect(X,Y,s.r*1.6,s.r*1.6);
+    else{x.beginPath();x.arc(X,Y,s.r,0,6.3);x.fill()}
+    if(s.cross){x.globalAlpha=a*.55;x.fillRect(X-s.r*4,Y-.3,s.r*8,.6);x.fillRect(X-.3,Y-s.r*4,.6,s.r*8)}
+    if(!rm){s.y-=s.v*k;s.x+=s.v*.25*k;
+      if(s.y<-8){s.y=h+8;s.x=Math.random()*w}
+      if(s.x>w+8)s.x=-8}}
+  if(rm)return;
+  if(t>nextShoot&&sh.length<2){
+    const a=Math.PI/4*(Math.random()*.5+.75);
+    sh.push({x:Math.random()*w*.8,y:Math.random()*h*.45,vx:Math.cos(a)*9,vy:Math.sin(a)*9,life:0,max:50+Math.random()*30});
+    nextShoot=t+4000+Math.random()*7000}
+  for(let i=sh.length-1;i>=0;i--){const m=sh[i];
+    m.x+=m.vx*k;m.y+=m.vy*k;m.life+=k;
+    const f=1-m.life/m.max;if(f<=0||m.x>w+60||m.y>h+60){sh.splice(i,1);continue}
+    const tx2=m.x-m.vx*7,ty2=m.y-m.vy*7,g=x.createLinearGradient(m.x,m.y,tx2,ty2);
+    g.addColorStop(0,"rgba(255,255,255,"+f+")");g.addColorStop(1,"rgba(255,154,208,0)");
+    x.globalAlpha=1;x.strokeStyle=g;x.lineWidth=1.6;x.beginPath();x.moveTo(m.x,m.y);x.lineTo(tx2,ty2);x.stroke()}
+  x.globalAlpha=1}
+function loop(ts){raf=0;if(!run)return;raf=requestAnimationFrame(loop);
+  if(ts-last<24)return;const dt=Math.min(ts-last,50);last=ts;draw(ts,dt)}
+function go(){if(!raf&&run&&!rm){last=performance.now();raf=requestAnimationFrame(loop)}}
+let rt;addEventListener("resize",()=>{clearTimeout(rt);rt=setTimeout(rs,150)});
+document.addEventListener("visibilitychange",()=>{run=!document.hidden;if(run)go()});
+addEventListener("pointermove",e=>{if(e.pointerType==="touch")return;tx=(e.clientX/w-.5)*2;ty=(e.clientY/h-.5)*2},{passive:true});
+rs();go()})();
 
 /* ---------- accounts ---------- */
 const BADW=/^(test|testing|admin|user|student|teacher|demo|fake|abc|abcd|xyz|asdf|qwerty|name|noname|anonymous|unknown|hello|none|null|idk|lol|bro|dude|hacker|full|first|last|surname|lastname|firstname)$/i;
@@ -312,10 +356,11 @@ function nameErr(n){
   return""}
 const keyOf=(n,c)=>(n+"|"+c).toLowerCase();
 const isBlocked=u=>!!u?.blocked_until&&new Date(u.blocked_until)>new Date();
+const isMuted=u=>!!u?.muted_until&&new Date(u.muted_until)>new Date();
 const forever=u=>new Date(u.blocked_until).getFullYear()>=9000;
 const banVal=s=>!s?null:s==="forever"?"9999-12-31T00:00:00Z":(isNaN(new Date(s))?null:new Date(s).toISOString());
 /* accounts from the Supabase "accounts" table (only the owner is an admin) */
-const toU=r=>({id:r.id,slug:r.id.replace(/[^a-z0-9]+/g,"-"),name:r.name,class:r.class,role:r.role,is_admin:r.id===OWNER_ID,salt:r.salt,hash:r.hash,blocked_until:r.blocked_until,approved:true,db:true});
+const toU=r=>({id:r.id,slug:r.id.replace(/[^a-z0-9]+/g,"-"),name:r.name,class:r.class,role:r.role,is_admin:r.id===OWNER_ID,salt:r.salt,hash:r.hash,blocked_until:r.blocked_until,muted_until:r.muted_until,approved:true,db:true});
 /* accounts from the ROSTER above (can be admins) */
 const ROSTER_U=ROSTER.map(r=>({id:keyOf(r[0],r[1]),slug:keyOf(r[0],r[1]).replace(/[^a-z0-9]+/g,"-"),name:r[0],class:r[1],role:r[2],is_admin:!!r[3],salt:r[4],hash:r[5],blocked_until:banVal(r[6]),approved:true}));
 let U=[...ROSTER_U];
@@ -378,7 +423,7 @@ async function boot(){await loadAccounts();if(U.some(u=>u.id===ls.get("user")))e
 function paintWho(){$("#who").innerHTML=`<b>${esc(me.name)}</b> ${badge(me.role,me.is_admin)}<span class="badge" style="background:var(--c);color:#07153a">${esc(me.class)}</span>`}
 
 async function start(){
-  $("#app").style.display="grid";active=me.class;users=U;paintWho();
+  $("#app").style.display="grid";active=me.class;users=U;paintWho();paintMute();setInterval(paintMute,5000);
   try{adminOn=isOwner()&&sessionStorage.getItem("adm")==="1"}catch(e){adminOn=false}
   $("#dbg").hidden=!isOwner();
   $("#clsw").hidden=!isMod();$$("#clsw button").forEach(b=>b.classList.toggle("on",b.dataset.k===active));
@@ -392,7 +437,7 @@ async function start(){
     const nu=U.find(x=>x.id===me.id);
     if(!nu){clearInterval(poll);toast("Your account was removed.","err");setTimeout(logout,1500);return}
     if(isBlocked(nu)){location.reload();return}
-    const roleChanged=nu.role!==me.role;me=nu;
+    const roleChanged=nu.role!==me.role;me=nu;paintMute();
     if(roleChanged){paintWho();$("#clsw").hidden=!isMod();if(!isMod()&&active!==me.class)setClass(me.class);else render()}
     renderMembers()},30000);
 }
@@ -425,7 +470,7 @@ function render(){
 function renderMembers(){
   const ok=U.filter(u=>!isBlocked(u)&&(u.class===active||u.role==="Teacher"||u.is_admin));
   $("#mcnt").textContent=ok.length+" members in "+active;$("#pendbox").innerHTML="";
-  $("#mlist").innerHTML=ok.length?ok.map(u=>`<div class="mem"><div class="av">${esc(u.name[0].toUpperCase())}</div><div style="flex:1"><b>${esc(u.name)}</b>${badge(u.role,u.is_admin)}<span class="badge" style="background:var(--c);color:#07153a">${esc(u.class)}</span></div>${isMod()&&u.id!==OWNER_ID&&u.id!==me.id?`<button class="ghost bad" data-kick="${u.id}">Kick</button>`:""}${u.id===me.id?'<span class="dot" title="You"></span>':""}</div>`).join(""):'<div class="empty">No members yet.</div>'}
+  $("#mlist").innerHTML=ok.length?ok.map(u=>`<div class="mem"><div class="av">${esc(u.name[0].toUpperCase())}</div><div style="flex:1"><b>${esc(u.name)}</b>${badge(u.role,u.is_admin)}<span class="badge" style="background:var(--c);color:#07153a">${esc(u.class)}</span>${isMuted(u)?'<span class="badge" style="background:var(--bad);color:#fff">🔇 Muted</span>':""}</div>${isMod()&&u.id!==OWNER_ID&&u.id!==me.id?`<button class="ghost" data-mute="${u.id}">${isMuted(u)?"🔊 Unmute":"🔇 Mute"}</button><button class="ghost bad" data-kick="${u.id}">Kick</button>`:""}${u.id===me.id?'<span class="dot" title="You"></span>':""}</div>`).join(""):'<div class="empty">No members yet.</div>'}
 
 /* delete */
 async function delMsg(id){const m=msgs.find(x=>x.id===id);if(!m||!confirm("Delete this "+(m.file_path?"file/":"")+"message?"))return;
@@ -447,14 +492,32 @@ async function kick(id){const u=U.find(x=>x.id===id);
   await loadAccounts();renderMembers();if($("#admin").classList.contains("on"))renderAdmin();toast(u.name+" was kicked","ok")}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-kick]");if(b)kick(b.dataset.kick)});
 
+/* mute / unmute (teachers and owner; the owner can never be muted) */
+function paintMute(){if(!me)return;const m=isMuted(me);
+  $("#in").disabled=m;$("#att").disabled=m;$("#send").disabled=m;
+  $("#in").placeholder=m?"🔇 You are muted until "+new Date(me.muted_until).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}):"Message the class… (📎 for PDF, Word, PPT, Excel & more)"}
+async function mute(id){const u=U.find(x=>x.id===id);
+  if(!u||id===OWNER_ID||id===me.id||!isMod())return;
+  if(!u.db)return toast("This account is fixed in the ROSTER and can't be muted here.","err");
+  let until=null;
+  if(isMuted(u)){if(!confirm("Unmute "+u.name+"?"))return}
+  else{const d=prompt("Mute "+u.name+" for how many minutes?\n(60 = 1 hour, 1440 = 1 day)","30");if(d===null)return;
+    const n=Number(d);if(d.trim()===""||!Number.isFinite(n)||n<=0)return toast("Enter a number of minutes greater than 0.","err");
+    until=new Date(Date.now()+Math.min(n,525600)*60000).toISOString()}
+  const {error}=await db.from("accounts").update({muted_until:until}).eq("id",id);if(error)return fail("Mute failed",error);
+  await loadAccounts();renderMembers();toast(until?u.name+" was muted":u.name+" was unmuted","ok")}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-mute]");if(b)mute(b.dataset.mute)});
+
 /* send */
 async function send(extra={}){const t=$("#in").value.trim();if(!t&&!extra.file_path)return;
+  if(isMuted(me))throw new Error("You are muted for another "+fmtLeft(new Date(me.muted_until)-new Date()));
   const {data,error}=await db.from("messages").insert({user_id:me.id,user_name:me.name,role:me.role,class:active,content:t||null,...extra}).select().single();
   if(error)throw error;$("#in").value="";if(!msgs.some(m=>m.id===data.id)){msgs.push(data);render()}}
 $("#send").onclick=()=>send().catch(e=>fail("Message not sent",e));
 $("#in").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey)$("#send").click()};
 $("#att").onclick=()=>$("#fi").click();
 $("#fi").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
+  if(isMuted(me))return toast("You are muted for another "+fmtLeft(new Date(me.muted_until)-new Date()),"err");
   if(f.size>MAX)return toast(`File too large (${size(f.size)}). Max is 50 MB.`,"err");
   const st=$("#upst");st.innerHTML=`Uploading ${esc(f.name)} (${size(f.size)})… <div id="bar"></div>`;
   let w=5,iv=setInterval(()=>{w=Math.min(90,w+Math.random()*9);const b=$("#bar");if(b)b.style.width=w+"%"},350);
