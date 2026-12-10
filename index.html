@@ -30,6 +30,7 @@ button{cursor:pointer;border:0}
 .badge.Teacher{background:linear-gradient(90deg,#ffb347,#ff5fa8);color:#2a0b1b}
 .badge.Student{background:linear-gradient(90deg,#35e0ff,#7c6bff);color:#07153a}
 .badge.adm{background:var(--ok);color:#032b1b}
+.badge.Owner{background:linear-gradient(90deg,#ffd45e,#ff9a3c);color:#3a2100;box-shadow:0 0 10px rgba(255,190,70,.55)}
 /* login */
 #login{position:fixed;inset:0;display:grid;place-items:center;padding:1rem;z-index:5}
 .card{width:min(420px,100%);padding:2rem;text-align:center}
@@ -279,7 +280,7 @@ const size=b=>b<1024?b+" B":b<1048576?(b/1024).toFixed(1)+" KB":(b/1048576).toFi
 const time=d=>new Date(d).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
 const ico=m=>{const e=(m.file_name||"").split(".").pop().toLowerCase();return /^pdf$/.test(e)?"📕":/^docx?$|^odt$|^rtf$/.test(e)?"📘":/^pptx?$|^odp$/.test(e)?"📙":/^xlsx?$|^csv$|^ods$/.test(e)?"📗":/^(zip|rar|7z|tar|gz)$/.test(e)?"🗜️":/^(mp3|wav|ogg|m4a)$/.test(e)?"🎵":/^txt$|^md$/.test(e)?"📝":"📄"};
 const kind=t=>(t||"").startsWith("image/")?"img":(t||"").startsWith("video/")?"vid":"doc";
-const badge=(r,a)=>`<span class="badge ${r}">${r}</span>${a?'<span class="badge adm">Admin</span>':""}`;
+const badge=(r,a)=>a?'<span class="badge Student">Student</span><span class="badge Owner">👑 Owner</span><span class="badge adm">Admin</span>':`<span class="badge ${r}">${r}</span>`;
 const isOwner=()=>!!me&&me.id===OWNER_ID;
 const isAdmin=()=>isOwner()&&adminOn;
 const isMod=()=>!!me&&(isOwner()||me.role==="Teacher");
@@ -314,7 +315,7 @@ const isBlocked=u=>!!u?.blocked_until&&new Date(u.blocked_until)>new Date();
 const forever=u=>new Date(u.blocked_until).getFullYear()>=9000;
 const banVal=s=>!s?null:s==="forever"?"9999-12-31T00:00:00Z":(isNaN(new Date(s))?null:new Date(s).toISOString());
 /* accounts from the Supabase "accounts" table (only the owner is an admin) */
-const toU=r=>({id:r.id,slug:r.id.replace(/[^a-z0-9]+/g,"-"),name:r.name,class:r.class,role:r.id===OWNER_ID?"Teacher":r.role,is_admin:r.id===OWNER_ID,salt:r.salt,hash:r.hash,blocked_until:r.blocked_until,approved:true,db:true});
+const toU=r=>({id:r.id,slug:r.id.replace(/[^a-z0-9]+/g,"-"),name:r.name,class:r.class,role:r.role,is_admin:r.id===OWNER_ID,salt:r.salt,hash:r.hash,blocked_until:r.blocked_until,approved:true,db:true});
 /* accounts from the ROSTER above (can be admins) */
 const ROSTER_U=ROSTER.map(r=>({id:keyOf(r[0],r[1]),slug:keyOf(r[0],r[1]).replace(/[^a-z0-9]+/g,"-"),name:r[0],class:r[1],role:r[2],is_admin:!!r[3],salt:r[4],hash:r[5],blocked_until:banVal(r[6]),approved:true}));
 let U=[...ROSTER_U];
@@ -418,7 +419,7 @@ function render(){
   $("#fcnt").textContent=F.length+" files";
   $("#fgrid").innerHTML=F.length?F.map(m=>{const u=pub(m.file_path),k=kind(m.file_type);
    return`<div class="fc">${k==="img"?`<img class="media" loading="lazy" src="${u}" alt="">`:k==="vid"?`<video class="media" controls preload="metadata" src="${u}"></video>`:`<div class="ico">${ico(m)}</div>`}
-   <div class="n" title="${esc(m.file_name)}">${esc(m.file_name)}</div><div class="s">${size(m.file_size||0)} · ${esc(m.user_name)} ${badge(m.role)}</div>
+   <div class="n" title="${esc(m.file_name)}">${esc(m.file_name)}</div><div class="s">${size(m.file_size||0)} · ${esc(m.user_name)} ${badge(m.role,m.user_id===OWNER_ID)}</div>
    <div style="display:flex;gap:.4rem"><a class="ghost" href="${u}" download="${esc(m.file_name)}" target="_blank" rel="noopener">⬇ Download</a>${isMod()||m.user_id===me.id?`<button class="ghost bad" data-del="${m.id}">Delete</button>`:""}</div></div>`}).join(""):`<div class="empty">📂 No files shared yet. Use 📎 in chat to upload.</div>`;
 }
 function renderMembers(){
