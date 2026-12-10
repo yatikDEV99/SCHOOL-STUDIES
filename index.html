@@ -35,6 +35,22 @@ button{cursor:pointer;border:0}
 .badge.Student{background:linear-gradient(90deg,#35e0ff,#7c6bff);color:#07153a}
 .badge.adm{background:var(--ok);color:#032b1b}
 .badge.Owner{background:linear-gradient(90deg,#ffd45e,#ff9a3c);color:#3a2100;box-shadow:0 0 10px rgba(255,190,70,.55)}
+/* personal chat */
+.dmwrap{flex:1;min-height:0;display:grid;grid-template-columns:250px 1fr}
+.dmside{border-right:1px solid var(--line);overflow:auto;padding:.6rem;display:flex;flex-direction:column;gap:.3rem;min-height:0}
+.dmmain{display:flex;flex-direction:column;min-height:0;min-width:0}
+.dmh{padding:.7rem 1rem;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;min-height:52px}
+.dmh b{flex:1;min-width:0}
+.dmrow{display:flex;gap:.5rem;align-items:center;padding:.55rem .6rem;border-radius:12px;background:transparent;text-align:left;width:100%;border:1px solid transparent;transition:.2s}
+.dmrow:hover{background:rgba(255,95,168,.14);transform:translateX(4px)}
+.dmrow.on{border-color:var(--a);background:rgba(255,95,168,.18)}
+.dmrow .t{flex:1;min-width:0}
+.dmrow .t b{display:block;font-size:.85rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dmrow .t span{display:block;font-size:.72rem;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dmrow .un{background:var(--bad);color:#fff;border-radius:99px;font-size:.65rem;font-weight:700;padding:.1rem .45rem}
+.dmsec{font-size:.68rem;color:var(--mut);margin:.7rem .3rem .2rem;text-transform:uppercase;letter-spacing:.08em}
+#dmback{display:none}
+@media(max-width:760px){.dmwrap{grid-template-columns:1fr}.dmwrap.chat .dmside{display:none}.dmwrap:not(.chat) .dmmain{display:none}#dmback{display:inline-block}}
 /* login */
 #login{position:fixed;inset:0;display:grid;place-items:center;padding:1rem;z-index:5}
 .card{width:min(420px,100%);padding:2rem;text-align:center}
@@ -183,6 +199,7 @@ aside .logo,.me .dev,.me .who{display:none}
     <button class="tab on" data-t="chat">💬 Live Chat</button>
     <button class="tab" data-t="files">📁 Shared Files</button>
     <button class="tab" data-t="members">👥 Members</button>
+    <button class="tab" data-t="dm">✉️ Personal <span class="badge" id="dmbadge" hidden style="background:var(--bad);color:#fff">0</span></button>
     <div class="me">
       <div class="who" id="who"></div>
       <div class="row">
@@ -214,6 +231,20 @@ aside .logo,.me .dev,.me .who{display:none}
       <div class="hd"><h2>Members</h2><span class="sub" style="margin:0" id="mcnt"></span></div>
       <div id="pendbox"></div>
       <div class="list" id="mlist"></div>
+    </section>
+    <section class="pane" id="p-dm">
+      <div class="hd"><h2>✉️ Personal Chat</h2><span class="sub" style="margin:0;font-size:.75rem;text-align:right" id="dmcnt">Teachers and the owner can view personal chats.</span></div>
+      <div class="dmwrap" id="dmwrap">
+        <div class="dmside" id="dmside"></div>
+        <div class="dmmain">
+          <div class="dmh" id="dmh"></div>
+          <div class="list" id="dmmsgs"></div>
+          <div class="composer" id="dmcomp" hidden>
+            <input id="dmin" type="text" placeholder="Write a personal message…" maxlength="2000" autocomplete="off">
+            <button class="btn" id="dmsend">Send</button>
+          </div>
+        </div>
+      </div>
     </section>
   </main>
 </div>
@@ -427,10 +458,12 @@ async function start(){
   try{adminOn=isOwner()&&sessionStorage.getItem("adm")==="1"}catch(e){adminOn=false}
   $("#dbg").hidden=!isOwner();
   $("#clsw").hidden=!isMod();$$("#clsw button").forEach(b=>b.classList.toggle("on",b.dataset.k===active));
-  renderMembers();await loadMsgs();
+  renderMembers();await loadMsgs();loadDMs();
   chan=db.channel("hub")
    .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages"},p=>{if(p.new.class===active&&!msgs.some(m=>m.id===p.new.id)){msgs.push(p.new);render()}})
    .on("postgres_changes",{event:"DELETE",schema:"public",table:"messages"},p=>{msgs=msgs.filter(m=>m.id!==p.old.id);render()})
+   .on("postgres_changes",{event:"INSERT",schema:"public",table:"dms"},p=>dmIncoming(p.new))
+   .on("postgres_changes",{event:"DELETE",schema:"public",table:"dms"},p=>{dms=dms.filter(m=>m.id!==p.old.id);renderDM()})
    .subscribe(s=>{if(s==="CHANNEL_ERROR")toast("Realtime disconnected. Messages may be delayed.","err")});
   /* keep the member list fresh as new students sign up */
   poll=setInterval(async()=>{if(!await loadAccounts())return;
@@ -438,7 +471,7 @@ async function start(){
     if(!nu){clearInterval(poll);toast("Your account was removed.","err");setTimeout(logout,1500);return}
     if(isBlocked(nu)){location.reload();return}
     const roleChanged=nu.role!==me.role;me=nu;paintMute();
-    if(roleChanged){paintWho();$("#clsw").hidden=!isMod();if(!isMod()&&active!==me.class)setClass(me.class);else render()}
+    if(roleChanged){loadDMs();paintWho();$("#clsw").hidden=!isMod();if(!isMod()&&active!==me.class)setClass(me.class);else render()}
     renderMembers()},30000);
 }
 
@@ -470,7 +503,7 @@ function render(){
 function renderMembers(){
   const ok=U.filter(u=>!isBlocked(u)&&(u.class===active||u.role==="Teacher"||u.is_admin));
   $("#mcnt").textContent=ok.length+" members in "+active;$("#pendbox").innerHTML="";
-  $("#mlist").innerHTML=ok.length?ok.map(u=>`<div class="mem"><div class="av">${esc(u.name[0].toUpperCase())}</div><div style="flex:1"><b>${esc(u.name)}</b>${badge(u.role,u.is_admin)}<span class="badge" style="background:var(--c);color:#07153a">${esc(u.class)}</span>${isMuted(u)?'<span class="badge" style="background:var(--bad);color:#fff">🔇 Muted</span>':""}</div>${isMod()&&u.id!==OWNER_ID&&u.id!==me.id?`<button class="ghost" data-mute="${u.id}">${isMuted(u)?"🔊 Unmute":"🔇 Mute"}</button><button class="ghost bad" data-kick="${u.id}">Kick</button>`:""}${u.id===me.id?'<span class="dot" title="You"></span>':""}</div>`).join(""):'<div class="empty">No members yet.</div>'}
+  $("#mlist").innerHTML=ok.length?ok.map(u=>`<div class="mem"><div class="av">${esc(u.name[0].toUpperCase())}</div><div style="flex:1"><b>${esc(u.name)}</b>${badge(u.role,u.is_admin)}<span class="badge" style="background:var(--c);color:#07153a">${esc(u.class)}</span>${isMuted(u)?'<span class="badge" style="background:var(--bad);color:#fff">🔇 Muted</span>':""}</div>${u.id!==me.id?`<button class="ghost" data-dmto="${u.id}" title="Personal message">✉️</button>`:""}${isMod()&&u.id!==OWNER_ID&&u.id!==me.id?`<button class="ghost" data-mute="${u.id}">${isMuted(u)?"🔊 Unmute":"🔇 Mute"}</button><button class="ghost bad" data-kick="${u.id}">Kick</button>`:""}${u.id===me.id?'<span class="dot" title="You"></span>':""}</div>`).join(""):'<div class="empty">No members yet.</div>'}
 
 /* delete */
 async function delMsg(id){const m=msgs.find(x=>x.id===id);if(!m||!confirm("Delete this "+(m.file_path?"file/":"")+"message?"))return;
@@ -493,7 +526,7 @@ async function kick(id){const u=U.find(x=>x.id===id);
 document.addEventListener("click",e=>{const b=e.target.closest("[data-kick]");if(b)kick(b.dataset.kick)});
 
 /* mute / unmute (teachers and owner; the owner can never be muted) */
-function paintMute(){if(!me)return;const m=isMuted(me);
+function paintMute(){if(!me)return;const m=isMuted(me);paintDMComposer();
   $("#in").disabled=m;$("#att").disabled=m;$("#send").disabled=m;
   $("#in").placeholder=m?"🔇 You are muted until "+new Date(me.muted_until).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}):"Message the class… (📎 for PDF, Word, PPT, Excel & more)"}
 async function mute(id){const u=U.find(x=>x.id===id);
@@ -526,6 +559,93 @@ $("#fi").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)re
     $("#bar").style.width="100%";
     await send({file_path:path,file_name:f.name,file_type:f.type||"application/octet-stream",file_size:f.size});toast("Uploaded","ok")}
   catch(err){fail("Upload failed",err)}finally{clearInterval(iv);setTimeout(()=>st.textContent="",600)}};
+
+/* ---------- personal chat (DMs) ---------- */
+let dms=[],dmView=null,dmPeer=null,dmQ="",dmLast=null;
+const convKey=(a,b)=>[a,b].sort().join("::");
+const dmTabOpen=()=>$("#p-dm").classList.contains("on");
+const dmIsMine=c=>!!me&&(c.a.id===me.id||c.b.id===me.id);
+function dmConvs(){const map=new Map();
+  for(const m of dms){let c=map.get(m.conv);
+    if(!c){c={conv:m.conv,msgs:[],a:{id:m.sender_id,name:m.sender_name},b:{id:m.receiver_id,name:m.receiver_name}};map.set(m.conv,c)}
+    c.msgs.push(m)}
+  return [...map.values()].map(c=>(c.last=c.msgs[c.msgs.length-1],c)).sort((x,y)=>new Date(y.last.created_at)-new Date(x.last.created_at))}
+function dmState(){const c=dmConvs().find(x=>x.conv===dmView);return{c,monitor:!!c&&!dmIsMine(c)}}
+function dmCanSend(){const s=dmState();return !!me&&!!dmPeer&&!s.monitor&&!isMuted(me)}
+function paintDMComposer(){if(!me)return;const ok=dmCanSend(),s=dmState();
+  $("#dmin").disabled=!ok;$("#dmsend").disabled=!ok;
+  $("#dmin").placeholder=isMuted(me)?"🔇 You are muted":s.monitor?"👁 Read-only: this is someone else's chat":"Write a personal message…"}
+async function loadDMs(){
+  let q=db.from("dms").select("*").order("created_at").limit(1000);
+  if(!isMod())q=q.or(`sender_id.eq."${me.id}",receiver_id.eq."${me.id}"`);
+  const {data,error}=await q;if(error)return fail("Could not load personal chats",error);
+  dms=data;renderDM()}
+function dmPickHTML(){const q=dmQ.trim().toLowerCase();
+  const ppl=U.filter(u=>u.id!==me.id&&!isBlocked(u)&&(isMod()||u.class===me.class||u.role==="Teacher"||u.is_admin)&&(!q||u.name.toLowerCase().includes(q)));
+  return ppl.length?ppl.map(u=>`<button class="dmrow" data-dmnew="${esc(u.id)}"><div class="av" style="width:34px;height:34px;font-size:.85rem">${esc(u.name[0].toUpperCase())}</div><div class="t"><b>${esc(u.name)}</b></div>${badge(u.role,u.is_admin)}<span class="badge" style="background:var(--c);color:#07153a">${esc(u.class)}</span></button>`).join(""):'<div class="sub" style="margin:.5rem">Nobody found.</div>'}
+function renderDM(){
+  if(!me)return;
+  const cs=dmConvs(),mine=cs.filter(dmIsMine),others=isMod()?cs.filter(c=>!dmIsMine(c)):[];
+  const rk=c=>"dmr:"+me.id+":"+c.conv;
+  const unread=c=>c.msgs.filter(m=>m.sender_id!==me.id&&new Date(m.created_at)>new Date(ls.get(rk(c))||0)).length;
+  const peerOf=c=>c.a.id===me.id?c.b:c.a;
+  const cur=cs.find(c=>c.conv===dmView),monitor=!!cur&&!dmIsMine(cur);
+  if(dmTabOpen()&&cur&&!monitor)ls.set(rk(cur),cur.last.created_at);
+  const tot=mine.reduce((n,c)=>n+unread(c),0),bd=$("#dmbadge");bd.hidden=!tot;bd.textContent=tot>99?"99+":String(tot);
+  const row=(c,mon)=>{const o=mon?c.a:peerOf(c),un=mon?0:unread(c);
+    return`<button class="dmrow ${c.conv===dmView?"on":""}" data-dmc="${esc(c.conv)}"><div class="av" style="width:34px;height:34px;font-size:.85rem">${esc((o.name||"?")[0].toUpperCase())}</div><div class="t"><b>${mon?esc(c.a.name)+" ↔ "+esc(c.b.name):esc(o.name)}</b><span>${esc(c.last.content||"")}</span></div>${un?`<span class="un">${un}</span>`:""}</button>`};
+  $("#dmside").innerHTML=`<button class="btn" id="dmnewbtn" style="width:100%">➕ New chat</button><div class="dmsec">My chats</div>`
+    +(mine.length?mine.map(c=>row(c,false)).join(""):'<div class="sub" style="margin:.3rem">No chats yet.</div>')
+    +(isMod()?`<div class="dmsec">All student chats (monitor)</div>`+(others.length?others.map(c=>row(c,true)).join(""):'<div class="sub" style="margin:.3rem">Nothing yet.</div>'):"");
+  $("#dmwrap").classList.toggle("chat",!!dmView);
+  const L=$("#dmmsgs"),H=$("#dmh");
+  if(dmView==="new"){
+    H.innerHTML=`<button class="ghost" id="dmback">←</button><b>Start a new chat</b>`;
+    L.innerHTML=`<input id="dmq" type="text" placeholder="Search by name…" autocomplete="off" value="${esc(dmQ)}" style="margin-bottom:.4rem"><div id="dmpick">${dmPickHTML()}</div>`;
+    $("#dmcomp").hidden=true;paintDMComposer();return}
+  $("#dmcomp").hidden=!dmView;
+  if(!dmView){H.innerHTML="";L.innerHTML='<div class="empty">✉️ Pick a chat, or press “New chat”.<br><span class="sub">Teachers and the owner can view personal chats.</span></div>';paintDMComposer();return}
+  const peer=dmPeer?U.find(x=>x.id===dmPeer):null;
+  const title=monitor?esc(cur.a.name)+" ↔ "+esc(cur.b.name):esc(peer?peer.name:(cur?peerOf(cur).name:"Chat"))+(peer?` <span class="badge" style="background:var(--c);color:#07153a">${esc(peer.class)}</span>`:"");
+  H.innerHTML=`<button class="ghost" id="dmback">←</button><b>${title}</b>${monitor?'<span class="badge" style="background:var(--c);color:#07153a">👁 Monitoring</span>':""}${isMod()&&cur?`<button class="ghost bad" data-dmclear="${esc(cur.conv)}">🗑 Delete chat</button>`:""}`;
+  const near=L.scrollHeight-L.scrollTop-L.clientHeight<140||dmLast!==dmView;
+  L.innerHTML=cur?cur.msgs.map(m=>`<div class="msg ${m.sender_id===me.id?"mine":""}"><div class="meta"><b>${esc(m.sender_name)}</b>${badge(m.sender_role,m.sender_id===OWNER_ID)}<span>${time(m.created_at)}</span>${isMod()||m.sender_id===me.id?`<button class="x" data-dmdel="${m.id}" title="Delete">✕</button>`:""}</div><div class="txt">${esc(m.content)}</div></div>`).join(""):'<div class="empty">Say hi 👋</div>';
+  if(near)L.scrollTop=L.scrollHeight;dmLast=dmView;
+  paintDMComposer()}
+function dmOpenWith(id){const p=U.find(x=>x.id===id);if(!p||id===me.id)return;
+  dmPeer=id;dmView=convKey(me.id,id);
+  $('.tab[data-t="dm"]').click();renderDM();$("#dmin").focus()}
+async function dmSend(){const t=$("#dmin").value.trim();if(!t||!dmCanSend())return;
+  const p=U.find(x=>x.id===dmPeer);if(!p||isBlocked(p))return toast("That person isn't available.","err");
+  const row={conv:convKey(me.id,p.id),sender_id:me.id,sender_name:me.name,sender_role:me.role,receiver_id:p.id,receiver_name:p.name,content:t};
+  const {data,error}=await db.from("dms").insert(row).select().single();
+  if(error)return fail("Message not sent",error);
+  $("#dmin").value="";if(!dms.some(m=>m.id===data.id)){dms.push(data);dms.sort((a,b)=>new Date(a.created_at)-new Date(b.created_at))}
+  dmView=row.conv;renderDM()}
+async function dmDel(id){const m=dms.find(x=>x.id===id);if(!m||!(isMod()||m.sender_id===me.id))return;
+  if(!confirm("Delete this message?"))return;
+  const {error}=await db.from("dms").delete().eq("id",id);if(error)return fail("Delete failed",error);
+  dms=dms.filter(x=>x.id!==id);renderDM();toast("Deleted","ok")}
+async function dmClear(conv){if(!isMod())return;if(!confirm("Delete this whole personal chat? This cannot be undone."))return;
+  const {error}=await db.from("dms").delete().eq("conv",conv);if(error)return fail("Delete failed",error);
+  dms=dms.filter(x=>x.conv!==conv);if(dmView===conv){dmView=null;dmPeer=null}renderDM();toast("Chat deleted","ok")}
+function dmIncoming(m){if(!me||!(isMod()||m.sender_id===me.id||m.receiver_id===me.id))return;
+  if(dms.some(x=>x.id===m.id))return;dms.push(m);dms.sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
+  if(m.receiver_id===me.id&&!(dmTabOpen()&&dmView===m.conv))toast("✉️ New message from "+m.sender_name,"ok");
+  renderDM()}
+$("#p-dm").addEventListener("click",e=>{const t=e.target;let b;
+  if(t.closest("#dmnewbtn")){dmView="new";dmPeer=null;dmQ="";renderDM();return}
+  if(t.closest("#dmback")){dmView=null;dmPeer=null;renderDM();return}
+  if(b=t.closest("[data-dmc]")){const c=dmConvs().find(x=>x.conv===b.dataset.dmc);if(!c)return;
+    dmView=c.conv;dmPeer=dmIsMine(c)?(c.a.id===me.id?c.b.id:c.a.id):null;renderDM();return}
+  if(b=t.closest("[data-dmnew]")){dmOpenWith(b.dataset.dmnew);return}
+  if(b=t.closest("[data-dmdel]")){dmDel(b.dataset.dmdel);return}
+  if(b=t.closest("[data-dmclear]")){dmClear(b.dataset.dmclear);return}});
+$("#p-dm").addEventListener("input",e=>{if(e.target.id==="dmq"){dmQ=e.target.value;$("#dmpick").innerHTML=dmPickHTML()}});
+$("#dmsend").onclick=dmSend;
+$("#dmin").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey)dmSend()};
+$('.tab[data-t="dm"]').addEventListener("click",()=>renderDM());
+document.addEventListener("click",e=>{const b=e.target.closest("[data-dmto]");if(b)dmOpenWith(b.dataset.dmto)});
 
 /* tabs */
 $$(".tab").forEach(b=>b.onclick=()=>{$$(".tab,.pane").forEach(x=>x.classList.remove("on"));b.classList.add("on");$("#p-"+b.dataset.t).classList.add("on")});
