@@ -49,6 +49,37 @@ button{cursor:pointer;border:0}
 .dmrow .t span{display:block;font-size:.72rem;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dmrow .un{background:var(--bad);color:#fff;border-radius:99px;font-size:.65rem;font-weight:700;padding:.1rem .45rem}
 .dmsec{font-size:.68rem;color:var(--mut);margin:.7rem .3rem .2rem;text-transform:uppercase;letter-spacing:.08em}
+/* school tools */
+aside{overflow-y:auto}
+.panel{padding:1rem 1.2rem;overflow:auto;flex:1;min-height:0;display:flex;flex-direction:column;gap:.8rem;overscroll-behavior:contain}
+.card2{padding:.8rem .9rem;border-radius:16px;border:1px solid var(--line);background:rgba(124,107,255,.1);transition:.25s}
+.card2:hover{border-color:var(--a);box-shadow:0 10px 28px rgba(255,95,168,.22);transform:translateY(-2px)}
+.card2.done{opacity:.55}
+.card2 .hwt{display:block;font-size:1rem;margin:.1rem 0 .2rem}
+.hwtop{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin-bottom:.35rem}
+.due{font-size:.72rem;font-weight:700;padding:.12rem .55rem;border-radius:99px}
+.due.bad{background:rgba(255,84,112,.2);color:var(--bad)}
+.due.warn{background:rgba(255,179,71,.2);color:#ffb347}
+.due.ok{background:rgba(68,226,160,.18);color:var(--ok)}
+.foot{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin-top:.6rem}
+.foot .sub{flex:1;margin:0;font-size:.72rem}
+.chk2{display:flex;gap:.4rem;align-items:center;font-size:.85rem;cursor:pointer}
+.opt{display:block;width:100%;text-align:left;padding:.6rem .8rem;margin-top:.4rem;border-radius:12px;background:transparent;border:1px solid var(--line);transition:.2s}
+.opt:hover{border-color:var(--c);transform:translateX(5px);box-shadow:0 0 16px rgba(53,224,255,.3)}
+.res{position:relative;margin-top:.4rem;border-radius:12px;border:1px solid var(--line);overflow:hidden;display:flex;justify-content:space-between;gap:.5rem;padding:.5rem .8rem}
+.res .fill{position:absolute;inset:0 auto 0 0;background:rgba(124,107,255,.28);transition:width .5s}
+.res span{position:relative}
+.res.mine{border-color:var(--b)}
+.res.right{border-color:var(--ok)}.res.right .fill{background:rgba(68,226,160,.3)}
+.res.wrong{border-color:var(--bad)}.res.wrong .fill{background:rgba(255,84,112,.28)}
+.frm{display:grid;gap:.5rem;padding:.9rem;border-radius:16px;border:1px solid var(--line);background:rgba(0,0,0,.18)}
+.frm input,.frm textarea,.frm select{width:100%;margin:0;padding:.6rem .8rem;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--tx);font:inherit;font-size:.85rem;word-break:normal;resize:vertical}
+.frm select option{background:#16123a;color:#ece9ff}
+.frm input[type=date]{color-scheme:dark}
+:root[data-theme=light] .frm input[type=date]{color-scheme:light}
+.frm .r2{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+.quote{border-left:3px solid var(--a);padding:.35rem .6rem;margin:.4rem 0;background:rgba(0,0,0,.2);border-radius:0 8px 8px 0;font-size:.85rem;white-space:pre-wrap;word-break:break-word}
+details.voters{margin-top:.5rem}details.voters summary{cursor:pointer;font-size:.78rem;color:var(--c)}
 #dmback{display:none}
 @media(max-width:760px){.dmwrap{grid-template-columns:1fr}.dmwrap.chat .dmside{display:none}.dmwrap:not(.chat) .dmmain{display:none}#dmback{display:inline-block}}
 /* login */
@@ -200,6 +231,9 @@ aside .logo,.me .dev,.me .who{display:none}
     <button class="tab" data-t="files">📁 Shared Files</button>
     <button class="tab" data-t="members">👥 Members</button>
     <button class="tab" data-t="dm">✉️ Personal <span class="badge" id="dmbadge" hidden style="background:var(--bad);color:#fff">0</span></button>
+    <button class="tab" data-t="hw">📚 Homework</button>
+    <button class="tab" data-t="poll">📊 Polls &amp; Quiz</button>
+    <button class="tab" data-t="rep" id="reptab" hidden>🚩 Reports <span class="badge" id="repbadge" hidden style="background:var(--bad);color:#fff">0</span></button>
     <div class="me">
       <div class="who" id="who"></div>
       <div class="row">
@@ -245,6 +279,39 @@ aside .logo,.me .dev,.me .who{display:none}
           </div>
         </div>
       </div>
+    </section>
+  <section class="pane" id="p-hw">
+      <div class="hd"><h2>📚 Homework</h2><div style="display:flex;gap:.6rem;align-items:center"><button class="btn" id="hwnew" hidden>➕ Add</button><span class="sub" style="margin:0" id="hwcls"></span></div></div>
+      <div class="panel">
+        <div class="frm" id="hwform" hidden>
+          <h3>New homework</h3>
+          <div class="r2"><input id="hwsub" list="subjects" placeholder="Subject (e.g. Maths)" maxlength="40" autocomplete="off"><select id="hwclass"><option value="6A">Class 6A</option><option value="6B">Class 6B</option><option value="both">Both classes</option></select></div>
+          <datalist id="subjects"><option value="Maths"><option value="English"><option value="Hindi"><option value="Science"><option value="Social Science"><option value="Computer"><option value="Sanskrit"><option value="General Knowledge"></datalist>
+          <input id="hwtitle" placeholder="Title (e.g. Chapter 4, exercise 2)" maxlength="120" autocomplete="off">
+          <textarea id="hwdet" rows="3" placeholder="Details (optional)" maxlength="1000"></textarea>
+          <span class="lbl" style="margin:0">Due date</span><input id="hwdue" type="date">
+          <div class="r2"><button class="btn" id="hwsave">Post homework</button><button class="ghost" id="hwcancel">Cancel</button></div>
+        </div>
+        <div id="hwlist" style="display:grid;gap:.7rem"></div>
+      </div>
+    </section>
+    <section class="pane" id="p-poll">
+      <div class="hd"><h2>📊 Polls &amp; Quiz</h2><div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap"><button class="btn" id="pnewp" hidden>➕ Poll</button><button class="btn" id="pnewq" hidden>➕ Quiz</button><span class="sub" style="margin:0" id="pcls"></span></div></div>
+      <div class="panel">
+        <div class="frm" id="pform" hidden>
+          <h3 id="pftitle">New poll</h3><input type="hidden" id="pkind" value="poll">
+          <input id="pq" placeholder="Question" maxlength="300" autocomplete="off">
+          <textarea id="popts" rows="4" placeholder="Options, one per line (2 to 6)"></textarea>
+          <div class="r2"><div id="pcorw" hidden><span class="lbl" style="margin:0">Correct option number</span><input id="pcor" type="number" min="1" max="6" placeholder="e.g. 2"></div><div><span class="lbl" style="margin:0">Closes after (minutes, 0 = manual)</span><input id="pmin" type="number" min="0" max="1440" value="0"></div></div>
+          <select id="pclass"><option value="6A">Class 6A</option><option value="6B">Class 6B</option><option value="both">Both classes</option></select>
+          <div class="r2"><button class="btn" id="psave">Post</button><button class="ghost" id="pcancel">Cancel</button></div>
+        </div>
+        <div id="plist" style="display:grid;gap:.7rem"></div>
+      </div>
+    </section>
+    <section class="pane" id="p-rep">
+      <div class="hd"><h2>🚩 Reports</h2><div style="display:flex;gap:.6rem;align-items:center"><button class="ghost" id="repclr">Clear resolved</button><span class="sub" style="margin:0" id="repcnt"></span></div></div>
+      <div class="panel" id="replist"></div>
     </section>
   </main>
 </div>
@@ -458,12 +525,16 @@ async function start(){
   try{adminOn=isOwner()&&sessionStorage.getItem("adm")==="1"}catch(e){adminOn=false}
   $("#dbg").hidden=!isOwner();
   $("#clsw").hidden=!isMod();$$("#clsw button").forEach(b=>b.classList.toggle("on",b.dataset.k===active));
-  renderMembers();await loadMsgs();loadDMs();
+  renderMembers();await loadMsgs();loadDMs();initTools();
   chan=db.channel("hub")
    .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages"},p=>{if(p.new.class===active&&!msgs.some(m=>m.id===p.new.id)){msgs.push(p.new);render()}})
    .on("postgres_changes",{event:"DELETE",schema:"public",table:"messages"},p=>{msgs=msgs.filter(m=>m.id!==p.old.id);render()})
    .on("postgres_changes",{event:"INSERT",schema:"public",table:"dms"},p=>dmIncoming(p.new))
    .on("postgres_changes",{event:"DELETE",schema:"public",table:"dms"},p=>{dms=dms.filter(m=>m.id!==p.old.id);renderDM()})
+   .on("postgres_changes",{event:"*",schema:"public",table:"homework"},()=>rHW())
+   .on("postgres_changes",{event:"*",schema:"public",table:"polls"},()=>rPolls())
+   .on("postgres_changes",{event:"*",schema:"public",table:"poll_votes"},()=>rPolls())
+   .on("postgres_changes",{event:"*",schema:"public",table:"reports"},p=>{if(p.eventType==="INSERT"&&isMod())toast("🚩 New report from "+p.new.reporter_name,"err");rRep()})
    .subscribe(s=>{if(s==="CHANNEL_ERROR")toast("Realtime disconnected. Messages may be delayed.","err")});
   /* keep the member list fresh as new students sign up */
   poll=setInterval(async()=>{if(!await loadAccounts())return;
@@ -471,7 +542,7 @@ async function start(){
     if(!nu){clearInterval(poll);toast("Your account was removed.","err");setTimeout(logout,1500);return}
     if(isBlocked(nu)){location.reload();return}
     const roleChanged=nu.role!==me.role;me=nu;paintMute();
-    if(roleChanged){loadDMs();paintWho();$("#clsw").hidden=!isMod();if(!isMod()&&active!==me.class)setClass(me.class);else render()}
+    if(roleChanged){loadDMs();initTools();paintWho();$("#clsw").hidden=!isMod();if(!isMod()&&active!==me.class)setClass(me.class);else render()}
     renderMembers()},30000);
 }
 
@@ -489,7 +560,7 @@ function fileBar(m){if(!m.file_path)return"";const u=pub(m.file_path);
 function render(){
   const L=$("#msgs"),near=L.scrollHeight-L.scrollTop-L.clientHeight<140;
   L.innerHTML=msgs.length?msgs.map(m=>{const adm=users.find(u=>u.id===m.user_id)?.is_admin;return`<div class="msg ${m.user_id===me.id?"mine":""}">
-    <div class="meta"><b>${esc(m.user_name)}</b>${badge(m.role,adm)}<span>${time(m.created_at)}</span>${isMod()||m.user_id===me.id?`<button class="x" data-del="${m.id}" title="Delete">✕</button>`:""}</div>
+    <div class="meta"><b>${esc(m.user_name)}</b>${badge(m.role,adm)}<span>${time(m.created_at)}</span>${isMod()||m.user_id===me.id?`<button class="x" data-del="${m.id}" title="Delete">✕</button>`:""}${m.user_id!==me.id&&m.user_id!==OWNER_ID&&!isMod()?`<button class="x" data-rep="${m.id}" title="Report this message">🚩</button>`:""}</div>
     ${m.content?`<div class="txt">${esc(m.content)}</div>`:""}${mediaHTML(m)}${fileBar(m)}</div>`}).join(""):`<div class="empty">✨ No messages yet. Say hi to your class!</div>`;
   $("#cnt").textContent=msgs.length+" messages";$("#ctitle").textContent="Live Chat · "+active;
   if(near)L.scrollTop=L.scrollHeight;
@@ -513,7 +584,7 @@ async function delMsg(id){const m=msgs.find(x=>x.id===id);if(!m||!confirm("Delet
 document.addEventListener("click",e=>{const b=e.target.closest("[data-del]");if(b)delMsg(b.dataset.del)});
 
 /* class switch (teachers and owner can view both classes) */
-function setClass(k){active=k;$$("#clsw button").forEach(b=>b.classList.toggle("on",b.dataset.k===k));loadMsgs();renderMembers()}
+function setClass(k){active=k;$$("#clsw button").forEach(b=>b.classList.toggle("on",b.dataset.k===k));loadMsgs();renderMembers();renderHW();renderPolls()}
 $("#clsw").onclick=e=>{const b=e.target.closest("[data-k]");if(b&&isMod()&&b.dataset.k!==active)setClass(b.dataset.k)};
 
 /* kick a member (teachers and owner; the owner can never be kicked) */
@@ -609,7 +680,7 @@ function renderDM(){
   const title=monitor?esc(cur.a.name)+" ↔ "+esc(cur.b.name):esc(peer?peer.name:(cur?peerOf(cur).name:"Chat"))+(peer?` <span class="badge" style="background:var(--c);color:#07153a">${esc(peer.class)}</span>`:"");
   H.innerHTML=`<button class="ghost" id="dmback">←</button><b>${title}</b>${monitor?'<span class="badge" style="background:var(--c);color:#07153a">👁 Monitoring</span>':""}${isMod()&&cur?`<button class="ghost bad" data-dmclear="${esc(cur.conv)}">🗑 Delete chat</button>`:""}`;
   const near=L.scrollHeight-L.scrollTop-L.clientHeight<140||dmLast!==dmView;
-  L.innerHTML=cur?cur.msgs.map(m=>`<div class="msg ${m.sender_id===me.id?"mine":""}"><div class="meta"><b>${esc(m.sender_name)}</b>${badge(m.sender_role,m.sender_id===OWNER_ID)}<span>${time(m.created_at)}</span>${isMod()||m.sender_id===me.id?`<button class="x" data-dmdel="${m.id}" title="Delete">✕</button>`:""}</div><div class="txt">${esc(m.content)}</div></div>`).join(""):'<div class="empty">Say hi 👋</div>';
+  L.innerHTML=cur?cur.msgs.map(m=>`<div class="msg ${m.sender_id===me.id?"mine":""}"><div class="meta"><b>${esc(m.sender_name)}</b>${badge(m.sender_role,m.sender_id===OWNER_ID)}<span>${time(m.created_at)}</span>${isMod()||m.sender_id===me.id?`<button class="x" data-dmdel="${m.id}" title="Delete">✕</button>`:""}${m.sender_id!==me.id&&m.sender_id!==OWNER_ID&&!isMod()?`<button class="x" data-dmrep="${m.id}" title="Report this message">🚩</button>`:""}</div><div class="txt">${esc(m.content)}</div></div>`).join(""):'<div class="empty">Say hi 👋</div>';
   if(near)L.scrollTop=L.scrollHeight;dmLast=dmView;
   paintDMComposer()}
 function dmOpenWith(id){const p=U.find(x=>x.id===id);if(!p||id===me.id)return;
@@ -646,6 +717,136 @@ $("#dmsend").onclick=dmSend;
 $("#dmin").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey)dmSend()};
 $('.tab[data-t="dm"]').addEventListener("click",()=>renderDM());
 document.addEventListener("click",e=>{const b=e.target.closest("[data-dmto]");if(b)dmOpenWith(b.dataset.dmto)});
+
+/* ---------- school tools: reports, homework, polls & quizzes ---------- */
+let hw=[],polls=[],votes=[],reps=[],toolErr=false;
+const toolFail=(m,e)=>{if(toolErr)return;toolErr=true;fail(m,e)};
+const viewClass=()=>isMod()?active:me.class;
+const deb=(f,ms=350)=>{let t;return(...a)=>{clearTimeout(t);t=setTimeout(()=>f(...a),ms)}};
+const tabOpen=n=>$("#p-"+n).classList.contains("on");
+
+/* reports (students flag a message; teachers and owner review) */
+async function report(kind,id){
+  const src=kind==="dm"?dms.find(x=>x.id===id):msgs.find(x=>x.id===id);if(!src||isMod())return;
+  const uid=kind==="dm"?src.sender_id:src.user_id,uname=kind==="dm"?src.sender_name:src.user_name;
+  if(uid===me.id||uid===OWNER_ID)return toast("You can't report this message.","err");
+  const reason=prompt("Report this message from "+uname+"?\nTell the teachers why (optional):","");if(reason===null)return;
+  const {error}=await db.from("reports").insert({reporter_id:me.id,reporter_name:me.name,class:me.class,kind,target_id:String(id),target_user_id:uid,target_user_name:uname,
+    content:String(src.content||src.file_name||"(file)").slice(0,500),reason:(reason||"").trim().slice(0,300)||null});
+  if(error)return error.code==="23505"?toast("You already reported this message.","ok"):fail("Report failed",error);
+  toast("Reported. Your teachers will review it.","ok")}
+async function loadReports(){if(!isMod()){reps=[];return}
+  const {data,error}=await db.from("reports").select("*").order("created_at",{ascending:false}).limit(200);
+  if(error)return toolFail("Could not load reports",error);reps=data;renderReps()}
+function renderReps(){
+  const open=reps.filter(r=>r.status==="open").length,bd=$("#repbadge");bd.hidden=!open;bd.textContent=open;$("#repcnt").textContent=open+" open";
+  $("#replist").innerHTML=reps.length?reps.map(r=>{const u=U.find(x=>x.id===r.target_user_id);
+    return`<div class="card2 ${r.status==="resolved"?"done":""}"><div class="hwtop"><span class="badge" style="background:var(--bad);color:#fff;margin:0">${r.status==="open"?"OPEN":"RESOLVED"}</span><span class="sub" style="margin:0;font-size:.78rem"><b>${esc(r.reporter_name)}</b> (${esc(r.class)}) reported <b>${esc(r.target_user_name)}</b> · ${r.kind==="dm"?"personal chat":"class chat"} · ${time(r.created_at)}</span></div>
+    <div class="quote">${esc(r.content)}</div>${r.reason?`<div class="sub" style="margin:.2rem 0 0;font-size:.8rem">Reason: ${esc(r.reason)}</div>`:""}
+    <div class="foot">${r.status==="open"?`<button class="ghost" data-rres="${r.id}">✔ Resolve</button>`:""}<button class="ghost bad" data-rdelmsg="${r.id}">🗑 Delete message</button>${u&&u.id!==OWNER_ID?`<button class="ghost" data-mute="${esc(u.id)}">🔇 Mute</button><button class="ghost bad" data-kick="${esc(u.id)}">Kick</button>`:""}<button class="ghost" data-rdel="${r.id}" title="Remove report">✕</button></div></div>`}).join(""):'<div class="empty">🎉 No reports.</div>'}
+async function repResolve(id){const {error}=await db.from("reports").update({status:"resolved"}).eq("id",id);if(error)return fail("Update failed",error);await loadReports()}
+async function repDel(id){const {error}=await db.from("reports").delete().eq("id",id);if(error)return fail("Delete failed",error);await loadReports()}
+async function repDelMsg(id){const r=reps.find(x=>x.id===id);if(!r||!isMod())return;if(!confirm("Delete the reported message?"))return;
+  try{
+    if(r.kind==="dm"){const {error}=await db.from("dms").delete().eq("id",r.target_id);if(error)throw error;dms=dms.filter(m=>m.id!==r.target_id);renderDM()}
+    else{const {data}=await db.from("messages").select("file_path").eq("id",r.target_id).maybeSingle();
+      if(data?.file_path)await db.storage.from(BUCKET).remove([data.file_path]);
+      const {error}=await db.from("messages").delete().eq("id",r.target_id);if(error)throw error;msgs=msgs.filter(m=>m.id!==r.target_id);render()}
+    await db.from("reports").update({status:"resolved"}).eq("id",id);await loadReports();toast("Message deleted","ok")}
+  catch(e){fail("Delete failed",e)}}
+$("#repclr").onclick=async()=>{if(!confirm("Remove all resolved reports?"))return;
+  const {error}=await db.from("reports").delete().eq("status","resolved");if(error)return fail("Clear failed",error);await loadReports()};
+
+/* homework */
+const hwKey=()=>"hwdone:"+me.id;
+const hwDone=()=>{try{return JSON.parse(ls.get(hwKey())||"[]")}catch(e){return[]}};
+function dueInfo(d){const t=new Date();t.setHours(0,0,0,0);const x=new Date(d+"T00:00:00"),n=Math.round((x-t)/864e5);
+  const lab=x.toLocaleDateString([],{weekday:"short",day:"numeric",month:"short"});
+  return n<0?{n,cls:"bad",txt:`Overdue by ${-n} day${n===-1?"":"s"} · ${lab}`}:n===0?{n,cls:"warn",txt:"Due today"}:n===1?{n,cls:"warn",txt:"Due tomorrow · "+lab}:{n,cls:"ok",txt:`Due in ${n} days · ${lab}`}}
+async function loadHW(){const {data,error}=await db.from("homework").select("*").order("due_date").limit(300);
+  if(error)return toolFail("Could not load homework",error);hw=data;renderHW()}
+function renderHW(){if(!me)return;const vc=viewClass(),done=hwDone();$("#hwcls").textContent="Class "+vc;
+  let L=hw.filter(h=>h.class===vc).map(h=>({h,d:dueInfo(h.due_date),dn:done.includes(h.id)}));
+  if(!isMod())L=L.filter(x=>x.d.n>=-14);
+  L.sort((a,b)=>(a.dn-b.dn)||a.d.n-b.d.n);
+  $("#hwlist").innerHTML=L.length?L.map(({h,d,dn})=>`<div class="card2 ${dn?"done":""}"><div class="hwtop"><span class="badge" style="background:var(--b);color:#fff;margin:0">${esc(h.subject)}</span><span class="due ${d.cls}">${esc(d.txt)}</span></div>
+    <b class="hwt">${esc(h.title)}</b>${h.details?`<div class="txt" style="font-size:.88rem">${esc(h.details)}</div>`:""}
+    <div class="foot"><label class="chk2"><input type="checkbox" data-hwdone="${h.id}" ${dn?"checked":""}> Done</label><span class="sub">Posted by ${esc(h.created_by_name)}</span>${isMod()?`<button class="ghost bad" data-hwdel="${h.id}" title="Delete">🗑</button>`:""}</div></div>`).join(""):'<div class="empty">📚 No homework. Enjoy!</div>'}
+async function hwAdd(){
+  const subject=$("#hwsub").value.trim(),title=$("#hwtitle").value.trim(),details=$("#hwdet").value.trim(),due=$("#hwdue").value,cl=$("#hwclass").value;
+  if(!subject||!title||!due)return toast("Fill in subject, title and due date.","err");
+  const rows=(cl==="both"?CLASSES:[cl]).map(c=>({class:c,subject,title,details:details||null,due_date:due,created_by_id:me.id,created_by_name:me.name}));
+  const {error}=await db.from("homework").insert(rows);if(error)return fail("Could not add homework",error);
+  ["hwsub","hwtitle","hwdet","hwdue"].forEach(i=>$("#"+i).value="");$("#hwform").hidden=true;toast("Homework posted","ok");loadHW()}
+async function hwDel(id){if(!isMod()||!confirm("Delete this homework?"))return;
+  const {error}=await db.from("homework").delete().eq("id",id);if(error)return fail("Delete failed",error);hw=hw.filter(h=>h.id!==id);renderHW()}
+$("#hwnew").onclick=()=>{const f=$("#hwform");f.hidden=!f.hidden;$("#hwclass").value=active;if(!$("#hwdue").value)$("#hwdue").valueAsDate=new Date(Date.now()+864e5)};
+$("#hwsave").onclick=hwAdd;$("#hwcancel").onclick=()=>$("#hwform").hidden=true;
+
+/* polls and quick quizzes */
+const pollClosed=p=>!!p.closed||(!!p.closes_at&&new Date(p.closes_at)<=new Date());
+async function loadPolls(){
+  const [a,b]=await Promise.all([db.from("polls").select("*").order("created_at",{ascending:false}).limit(100),db.from("poll_votes").select("*").limit(5000)]);
+  if(a.error||b.error)return toolFail("Could not load polls",a.error||b.error);polls=a.data;votes=b.data;renderPolls()}
+function pollCard(p){
+  const opts=p.options||[],vs=votes.filter(v=>v.poll_id===p.id),mv=vs.find(v=>v.user_id===me.id),closed=pollClosed(p),quiz=p.kind==="quiz",total=vs.length;
+  const counts=opts.map((_,i)=>vs.filter(v=>v.choice===i).length),showRes=!!mv||closed;
+  const status=closed?"🔒 Closed":p.closes_at?"⏳ "+fmtLeft(new Date(p.closes_at)-new Date())+" left":"Open";
+  const body=!showRes?opts.map((o,i)=>`<button class="opt" data-vote="${p.id}" data-i="${i}">${esc(o)}</button>`).join(""):
+    opts.map((o,i)=>{const pct=total?Math.round(counts[i]*100/total):0;let c="";
+      if(quiz){if(i===p.correct)c="right";else if(mv&&mv.choice===i)c="wrong"}else if(mv&&mv.choice===i)c="mine";
+      return`<div class="res ${c}"><div class="fill" style="width:${pct}%"></div><span>${esc(o)}${mv&&mv.choice===i?" ✓":""}</span><span>${counts[i]} · ${pct}%</span></div>`}).join("");
+  const fb=quiz&&mv?`<div style="margin-top:.5rem;font-weight:700">${mv.choice===p.correct?"✅ Correct!":"❌ Not quite. Correct answer: "+esc(opts[p.correct]||"")}</div>`:"";
+  const voters=isMod()?`<details class="voters"><summary>Voters (${total})</summary>${opts.map((o,i)=>`<div class="sub" style="margin:.2rem 0;font-size:.75rem"><b>${esc(o)}</b>${quiz&&i===p.correct?" ✅":""} (${counts[i]}): ${vs.filter(v=>v.choice===i).map(v=>esc(v.user_name)).join(", ")||"—"}</div>`).join("")}</details>`:"";
+  return`<div class="card2"><div class="hwtop"><span class="badge" style="background:${quiz?"var(--a)":"var(--b)"};color:#fff;margin:0">${quiz?"🧠 Quiz":"📊 Poll"}</span><span class="due ${closed?"bad":"ok"}">${status}</span></div>
+    <b class="hwt">${esc(p.question)}</b>${body}${fb}${voters}
+    <div class="foot"><span class="sub">By ${esc(p.created_by_name)} · ${total} vote${total===1?"":"s"}</span>${isMod()?`${closed?"":`<button class="ghost" data-pclose="${p.id}">🔒 Close</button>`}<button class="ghost bad" data-pdel="${p.id}" title="Delete">🗑</button>`:""}</div></div>`}
+function renderPolls(){if(!me)return;const vc=viewClass();$("#pcls").textContent="Class "+vc;
+  const list=polls.filter(p=>p.class===vc).sort((a,b)=>pollClosed(a)-pollClosed(b)||new Date(b.created_at)-new Date(a.created_at));
+  const qm=new Map(list.filter(p=>p.kind==="quiz").map(p=>[p.id,p])),sc=new Map();
+  for(const v of votes){const q=qm.get(v.poll_id);if(!q)continue;const s=sc.get(v.user_id)||{n:v.user_name,c:0,t:0};s.t++;if(v.choice===q.correct)s.c++;sc.set(v.user_id,s)}
+  const top=[...sc.values()].sort((a,b)=>b.c-a.c||a.t-b.t).slice(0,5);
+  const board=top.length?`<div class="card2"><b class="hwt">🏆 Quiz leaderboard · Class ${esc(vc)}</b>${top.map((s,i)=>`<div class="res"><span>${["🥇","🥈","🥉","4.","5."][i]} ${esc(s.n)}</span><span>${s.c} / ${s.t} correct</span></div>`).join("")}</div>`:"";
+  $("#plist").innerHTML=(list.length?list.map(pollCard).join(""):'<div class="empty">📊 No polls or quizzes yet.</div>')+board}
+async function vote(id,i){const p=polls.find(x=>x.id===id);if(!p)return;if(pollClosed(p)){renderPolls();return toast("This one is closed.","err")}
+  const row={poll_id:id,user_id:me.id,user_name:me.name,choice:i};
+  const {error}=await db.from("poll_votes").insert(row);
+  if(error)return error.code==="23505"?(loadPolls(),toast("You already answered.","err")):fail("Vote failed",error);
+  votes.push(row);renderPolls();toast(p.kind==="quiz"?(i===p.correct?"✅ Correct!":"❌ Not quite"):"Vote saved","ok")}
+async function pollAdd(){
+  const q=$("#pq").value.trim(),opts=$("#popts").value.split("\n").map(s=>s.trim()).filter(Boolean).slice(0,6),kind=$("#pkind").value;
+  if(!q||opts.length<2)return toast("Write a question and at least 2 options, one per line.","err");
+  let correct=null;if(kind==="quiz"){correct=Number($("#pcor").value)-1;if(!Number.isInteger(correct)||correct<0||correct>=opts.length)return toast("Correct option number must be between 1 and "+opts.length+".","err")}
+  const mins=Math.max(0,Math.min(1440,Number($("#pmin").value)||0)),cl=$("#pclass").value;
+  const rows=(cl==="both"?CLASSES:[cl]).map(c=>({class:c,kind,question:q,options:opts,correct,closes_at:mins?new Date(Date.now()+mins*60000).toISOString():null,created_by_id:me.id,created_by_name:me.name}));
+  const {error}=await db.from("polls").insert(rows);if(error)return fail("Could not post",error);
+  ["pq","popts","pcor"].forEach(i=>$("#"+i).value="");$("#pmin").value="0";$("#pform").hidden=true;toast("Posted","ok");loadPolls()}
+async function pollClose(id){if(!isMod())return;const {error}=await db.from("polls").update({closed:true}).eq("id",id);if(error)return fail("Close failed",error);await loadPolls()}
+async function pollDel(id){if(!isMod()||!confirm("Delete this and all its votes?"))return;const {error}=await db.from("polls").delete().eq("id",id);if(error)return fail("Delete failed",error);await loadPolls()}
+function openPForm(k){$("#pkind").value=k;$("#pcorw").hidden=k!=="quiz";$("#pftitle").textContent=k==="quiz"?"New quick quiz":"New poll";$("#pclass").value=active;$("#pform").hidden=false}
+$("#pnewp").onclick=()=>openPForm("poll");$("#pnewq").onclick=()=>openPForm("quiz");
+$("#psave").onclick=pollAdd;$("#pcancel").onclick=()=>$("#pform").hidden=true;
+
+function initTools(){const m=isMod();
+  $("#reptab").hidden=!m;$("#hwnew").hidden=!m;$("#pnewp").hidden=!m;$("#pnewq").hidden=!m;
+  loadHW();loadPolls();loadReports()}
+const rHW=deb(()=>loadHW()),rPolls=deb(()=>loadPolls()),rRep=deb(()=>loadReports());
+document.addEventListener("click",e=>{const t=e.target;let b;
+  if(b=t.closest("[data-rep]"))return report("chat",b.dataset.rep);
+  if(b=t.closest("[data-dmrep]"))return report("dm",b.dataset.dmrep);
+  if(b=t.closest("[data-hwdel]"))return hwDel(b.dataset.hwdel);
+  if(b=t.closest("[data-vote]"))return vote(b.dataset.vote,Number(b.dataset.i));
+  if(b=t.closest("[data-pclose]"))return pollClose(b.dataset.pclose);
+  if(b=t.closest("[data-pdel]"))return pollDel(b.dataset.pdel);
+  if(b=t.closest("[data-rres]"))return repResolve(b.dataset.rres);
+  if(b=t.closest("[data-rdelmsg]"))return repDelMsg(b.dataset.rdelmsg);
+  if(b=t.closest("[data-rdel]"))return repDel(b.dataset.rdel)});
+document.addEventListener("change",e=>{const c=e.target.closest("[data-hwdone]");if(!c)return;
+  const id=c.dataset.hwdone,a=hwDone().filter(x=>x!==id);if(c.checked)a.push(id);ls.set(hwKey(),JSON.stringify(a));renderHW()});
+$('.tab[data-t="hw"]').addEventListener("click",()=>renderHW());
+$('.tab[data-t="poll"]').addEventListener("click",()=>renderPolls());
+$('.tab[data-t="rep"]').addEventListener("click",()=>renderReps());
+setInterval(()=>{if(!me)return;if(tabOpen("poll")&&polls.some(p=>p.closes_at&&!pollClosed(p)))renderPolls();if(tabOpen("hw"))renderHW()},10000);
 
 /* tabs */
 $$(".tab").forEach(b=>b.onclick=()=>{$$(".tab,.pane").forEach(x=>x.classList.remove("on"));b.classList.add("on");$("#p-"+b.dataset.t).classList.add("on")});
