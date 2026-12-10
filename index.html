@@ -187,11 +187,30 @@ aside .logo,.me .dev,.me .who{display:none}
 .me{margin:0 0 0 auto;border:0;padding:0}.me .row{margin:0;flex-wrap:nowrap}
 .tab{padding:.55rem .7rem;white-space:nowrap}
 }
+
+/* ===== anime neon galaxy (only transform/opacity animate) ===== */
+:root{--panel:rgba(18,12,48,.68)}
+.glass{backdrop-filter:none;-webkit-backdrop-filter:none;border-color:rgba(255,122,200,.55);box-shadow:0 0 14px rgba(255,95,168,.35),0 0 34px rgba(80,200,255,.2),inset 0 0 24px rgba(124,107,255,.18)}
+.logo{filter:drop-shadow(0 0 8px rgba(255,95,168,.8));animation:float 3s ease-in-out infinite}
+.hd h2{text-shadow:0 0 8px #ff5fa8,0 0 18px #7c6bff}
+.btn{position:relative;overflow:hidden;box-shadow:0 0 14px rgba(255,95,168,.55)}
+.btn::after{content:"";position:absolute;top:0;bottom:0;left:0;width:35%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent);transform:translateX(-120%) skewX(-20deg);animation:shine 2.8s infinite;pointer-events:none}
+.tab.on,.av{box-shadow:0 0 16px #7c6bff}
+.msg,.card2,.fc,.mem{animation:zoom .45s cubic-bezier(.2,1.6,.4,1)}
+.msg{box-shadow:0 0 10px rgba(124,107,255,.35)}.msg.mine{box-shadow:0 0 10px rgba(255,95,168,.4)}
+.pane.on{animation:slide .35s ease-out}
+.tab:hover{animation:wiggle .4s}
+.card{animation:float 5s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-6px)}}
+@keyframes shine{60%,100%{transform:translateX(420%) skewX(-20deg)}}
+@keyframes zoom{from{opacity:0;transform:scale(.7) translateY(14px)}}
+@keyframes slide{from{opacity:0;transform:translateX(30px)}}
+@keyframes wiggle{25%{transform:rotate(-3deg)}75%{transform:rotate(3deg)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<div class="neb"></div><div class="neb2"></div><canvas id="sky"></canvas>
+<canvas id="sky"></canvas>
 
 <section id="login">
   <div class="card glass">
@@ -394,54 +413,39 @@ $("#theme").onclick=()=>{const n=document.documentElement.dataset.theme==="dark"
 /* animated galaxy: 3-layer parallax starfield + shooting stars.
    Optimised: ~40fps cap, DPR cap, fillRect for tiny stars, pauses when the tab is hidden,
    fewer stars on weak devices, static frame with reduced-motion. */
-(()=>{const c=$("#sky"),x=c.getContext("2d");
-const rm=matchMedia("(prefers-reduced-motion:reduce)").matches;
-const weak=(navigator.hardwareConcurrency||4)<=2;
-const COL=["#cfd0ff","#ff9ad0","#9fe9ff"];
-let w=0,h=0,S=[],sh=[],run=true,raf=0,last=0,nextShoot=3000,px=0,py=0,tx=0,ty=0;
-function mk(){const n=Math.round(Math.min(140,w*h/11000)*(weak?.55:1));
-  S=Array.from({length:n},(_,i)=>{const l=i%3;
-    return{x:Math.random()*w,y:Math.random()*h,l,
-      r:[.55,.95,1.5][l]*(Math.random()*.6+.7),
-      v:[.03,.08,.17][l]*(Math.random()*.5+.75),
-      p:Math.random()*6.3,s:Math.random()*1.3+.5,
-      c:Math.random()<.2?(Math.random()<.5?1:2):0,
-      cross:l===2&&Math.random()<.35}})}
-function rs(){const d=Math.min(devicePixelRatio||1,1.5);w=innerWidth;h=innerHeight;
-  c.width=Math.round(w*d);c.height=Math.round(h*d);x.setTransform(d,0,0,d,0,0);mk();if(rm)draw(1200,16)}
-function draw(t,dt){
-  x.clearRect(0,0,w,h);
-  px+=(tx-px)*.05;py+=(ty-py)*.05;
-  const k=dt/16.7;
-  for(const s of S){
-    const a=.35+.65*(.5+.5*Math.sin(t/1000*s.s+s.p));
-    const X=s.x+px*(s.l+1)*6,Y=s.y+py*(s.l+1)*6;
-    x.globalAlpha=a;x.fillStyle=COL[s.c];
-    if(s.r<1.1)x.fillRect(X,Y,s.r*1.6,s.r*1.6);
-    else{x.beginPath();x.arc(X,Y,s.r,0,6.3);x.fill()}
-    if(s.cross){x.globalAlpha=a*.55;x.fillRect(X-s.r*4,Y-.3,s.r*8,.6);x.fillRect(X-.3,Y-s.r*4,.6,s.r*8)}
-    if(!rm){s.y-=s.v*k;s.x+=s.v*.25*k;
-      if(s.y<-8){s.y=h+8;s.x=Math.random()*w}
-      if(s.x>w+8)s.x=-8}}
-  if(rm)return;
-  if(t>nextShoot&&sh.length<2){
-    const a=Math.PI/4*(Math.random()*.5+.75);
-    sh.push({x:Math.random()*w*.8,y:Math.random()*h*.45,vx:Math.cos(a)*9,vy:Math.sin(a)*9,life:0,max:50+Math.random()*30});
-    nextShoot=t+4000+Math.random()*7000}
-  for(let i=sh.length-1;i>=0;i--){const m=sh[i];
-    m.x+=m.vx*k;m.y+=m.vy*k;m.life+=k;
-    const f=1-m.life/m.max;if(f<=0||m.x>w+60||m.y>h+60){sh.splice(i,1);continue}
-    const tx2=m.x-m.vx*7,ty2=m.y-m.vy*7,g=x.createLinearGradient(m.x,m.y,tx2,ty2);
-    g.addColorStop(0,"rgba(255,255,255,"+f+")");g.addColorStop(1,"rgba(255,154,208,0)");
-    x.globalAlpha=1;x.strokeStyle=g;x.lineWidth=1.6;x.beginPath();x.moveTo(m.x,m.y);x.lineTo(tx2,ty2);x.stroke()}
-  x.globalAlpha=1}
-function loop(ts){raf=0;if(!run)return;raf=requestAnimationFrame(loop);
-  if(ts-last<24)return;const dt=Math.min(ts-last,50);last=ts;draw(ts,dt)}
-function go(){if(!raf&&run&&!rm){last=performance.now();raf=requestAnimationFrame(loop)}}
-let rt;addEventListener("resize",()=>{clearTimeout(rt);rt=setTimeout(rs,150)});
-document.addEventListener("visibilitychange",()=>{run=!document.hidden;if(run)go()});
-addEventListener("pointermove",e=>{if(e.pointerType==="touch")return;tx=(e.clientX/w-.5)*2;ty=(e.clientY/h-.5)*2},{passive:true});
-rs();go()})();
+(()=>{const c=$("#sky"),x=c.getContext("2d"),rm=matchMedia("(prefers-reduced-motion:reduce)").matches,
+weak=(navigator.hardwareConcurrency||4)<=4||innerWidth<760,TAU=Math.PI*2,R=Math.random,COL=["#ffffff","#ff7ac8","#6ff0ff","#b69bff"];
+let w,h,bg,gal,S=[],P=[],M=[],raf=0,last=0,next=800,rt;
+const cv=(a,b)=>{const e=document.createElement("canvas");e.width=a;e.height=b;return[e,e.getContext("2d")]};
+const glow=(g,X,Y,r,col)=>{const q=g.createRadialGradient(X,Y,0,X,Y,r);q.addColorStop(0,col);q.addColorStop(1,"rgba(0,0,0,0)");g.fillStyle=q;g.fillRect(X-r,Y-r,r*2,r*2)};
+/* everything costly is drawn once into images, then only moved */
+const stars=COL.map(col=>{const[e,g]=cv(32,32);glow(g,16,16,16,col+"88");g.fillStyle=col;g.beginPath();g.moveTo(16,1);g.quadraticCurveTo(17,15,31,16);g.quadraticCurveTo(17,17,16,31);g.quadraticCurveTo(15,17,1,16);g.quadraticCurveTo(15,15,16,1);g.fill();return e});
+const[petal,pg]=cv(24,24);pg.fillStyle="#ff9fd6";pg.shadowColor="#ff4fb0";pg.shadowBlur=6;pg.beginPath();pg.moveTo(12,3);pg.bezierCurveTo(23,7,19,19,12,21);pg.bezierCurveTo(5,19,1,7,12,3);pg.fill();
+function build(){w=c.width=Math.max(innerWidth,320);h=c.height=Math.max(innerHeight,480);let g;
+  [bg,g]=cv(w,h);const q=g.createLinearGradient(0,0,0,h);q.addColorStop(0,"#07041c");q.addColorStop(.6,"#1b0b45");q.addColorStop(1,"#3a1158");g.fillStyle=q;g.fillRect(0,0,w,h);
+  const m=Math.max(w,h);glow(g,w*.12,h*.2,m*.4,"rgba(255,60,170,.38)");glow(g,w*.9,h*.75,m*.45,"rgba(40,200,255,.32)");glow(g,w*.55,h*.5,m*.35,"rgba(130,80,255,.28)");
+  for(let i=0;i<w*h/2500;i++){g.fillStyle="rgba(255,255,255,"+(R()*.6)+")";g.fillRect(R()*w,R()*h,1.2,1.2)}
+  const mx=w*.84,my=h*.18,mr=Math.min(w,h)*.09;glow(g,mx,my,mr*3,"rgba(255,150,220,.6)");g.fillStyle="#ffe6f6";g.beginPath();g.arc(mx,my,mr,0,TAU);g.fill();
+  const n=Math.min(900,Math.round(m*.9));[gal,g]=cv(n,n);glow(g,n/2,n/2,n*.22,"rgba(255,200,240,.7)");
+  for(let i=0;i<2200;i++){const t=R(),a=t*9+(i%3)*TAU/3+(R()-.5)*.7,d=t*n*.48;g.fillStyle=COL[(R()*4)|0];g.globalAlpha=1-t*.7;const s=R()*2+.5;g.fillRect(n/2+Math.cos(a)*d,n/2+Math.sin(a)*d,s,s)}
+  S=Array.from({length:weak?45:100},()=>({x:R()*w,y:R()*h,s:R()*R()*18+5,p:R()*TAU,f:R()*3+1,v:R()*.25+.05,k:(R()*4)|0}));
+  P=Array.from({length:weak?14:30},()=>({x:R()*w,y:R()*h,s:R()*12+8,v:R()*1.1+.6,p:R()*TAU}));draw(0,1)}
+function draw(t,k){
+  x.globalCompositeOperation="source-over";x.globalAlpha=1;x.drawImage(bg,0,0);
+  x.globalCompositeOperation="lighter";x.save();x.translate(w*.5,h*.55);x.scale(1,.6);x.rotate(t*.00006);x.globalAlpha=.75;x.drawImage(gal,-gal.width/2,-gal.height/2);x.restore();
+  for(const s of S){s.y-=s.v*k;if(s.y<-20){s.y=h+20;s.x=R()*w}const a=.5+.5*Math.sin(t*.001*s.f+s.p),z=s.s*(.6+a*.6);x.globalAlpha=.3+a*.7;x.drawImage(stars[s.k],s.x-z/2,s.y-z/2,z,z)}
+  if(t>next&&M.length<(weak?3:6)){M.push({x:R()*w*1.2,y:-20,v:R()*8+10,l:1,c:COL[1+(R()*3|0)]});next=t+250+R()*900}
+  x.lineCap="round";x.lineWidth=2.5;
+  M=M.filter(m=>{m.x-=m.v*k;m.y+=m.v*.6*k;m.l-=.014*k;if(m.l<=0)return false;x.strokeStyle=m.c;
+    for(let i=1;i<=3;i++){x.globalAlpha=m.l*(1-i*.25);x.beginPath();x.moveTo(m.x+(i-1)*28,m.y-(i-1)*16.8);x.lineTo(m.x+i*28,m.y-i*16.8);x.stroke()}
+    x.globalAlpha=m.l;x.drawImage(stars[0],m.x-9,m.y-9,18,18);return true});
+  x.globalCompositeOperation="source-over";x.globalAlpha=.85;
+  for(const p of P){p.y+=p.v*k;p.x+=(Math.sin(t*.001+p.p)*.9+.4)*k;if(p.y>h+20){p.y=-20;p.x=R()*w}if(p.x>w+20)p.x=-20;
+    x.save();x.translate(p.x,p.y);x.rotate(t*.0012+p.p);x.scale(1,.45+.55*Math.abs(Math.sin(t*.002+p.p)));x.drawImage(petal,-p.s/2,-p.s/2,p.s,p.s);x.restore()}}
+function loop(ts){raf=requestAnimationFrame(loop);const d=ts-last;if(d<(weak?32:22))return;last=ts;draw(ts,Math.min(d,60)/16.7)}
+function go(){cancelAnimationFrame(raf);if(!rm&&!document.hidden)raf=requestAnimationFrame(loop)}
+addEventListener("resize",()=>{clearTimeout(rt);rt=setTimeout(()=>{if(Math.max(innerWidth,320)!==w||Math.abs(Math.max(innerHeight,480)-h)>150)build()},200)});
+document.addEventListener("visibilitychange",go);build();go()})();
 
 /* ---------- accounts ---------- */
 const BADW=/^(test|testing|admin|user|student|teacher|demo|fake|abc|abcd|xyz|asdf|qwerty|name|noname|anonymous|unknown|hello|none|null|idk|lol|bro|dude|hacker|full|first|last|surname|lastname|firstname)$/i;
@@ -612,22 +616,35 @@ async function mute(id){const u=U.find(x=>x.id===id);
   await loadAccounts();renderMembers();toast(until?u.name+" was muted":u.name+" was unmuted","ok")}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-mute]");if(b)mute(b.dataset.mute)});
 
+/* 5 second cooldown, counted separately for each chat */
+const COOL=5000,coolEnd={},sending={};
+const coolLeft=k=>Math.ceil(((coolEnd[k]||0)-Date.now())/1000);
+function coolCheck(k){if(sending[k])return false;const s=coolLeft(k);if(s>0){toast("Slow down! Wait "+s+"s","err");return false}return true}
+function paintCool(){[["#send",active],["#dmsend",dmView]].forEach(([id,k])=>{const b=$(id),s=coolLeft(k);b.textContent=s>0?"Wait "+s+"s":"Send"})}
+setInterval(paintCool,200);
 /* send */
 async function send(extra={}){const t=$("#in").value.trim();if(!t&&!extra.file_path)return;
   if(isMuted(me))throw new Error("You are muted for another "+fmtLeft(new Date(me.muted_until)-new Date()));
-  const {data,error}=await db.from("messages").insert({user_id:me.id,user_name:me.name,role:me.role,class:active,content:t||null,...extra}).select().single();
-  if(error)throw error;$("#in").value="";if(!msgs.some(m=>m.id===data.id)){msgs.push(data);render()}}
+  const room=active;if(!coolCheck(room))return false;
+  sending[room]=true;let res;
+  try{res=await db.from("messages").insert({user_id:me.id,user_name:me.name,role:me.role,class:room,content:t||null,...extra}).select().single()}
+  finally{sending[room]=false}
+  const {data,error}=res;
+  if(error)throw error;coolEnd[room]=Date.now()+COOL;paintCool();$("#in").value="";if(!msgs.some(m=>m.id===data.id)){msgs.push(data);render()}}
 $("#send").onclick=()=>send().catch(e=>fail("Message not sent",e));
 $("#in").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey)$("#send").click()};
 $("#att").onclick=()=>$("#fi").click();
 $("#fi").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
   if(isMuted(me))return toast("You are muted for another "+fmtLeft(new Date(me.muted_until)-new Date()),"err");
+  if(!coolCheck(active))return;
   if(f.size>MAX)return toast(`File too large (${size(f.size)}). Max is 50 MB.`,"err");
   const st=$("#upst");st.innerHTML=`Uploading ${esc(f.name)} (${size(f.size)})… <div id="bar"></div>`;
   let w=5,iv=setInterval(()=>{w=Math.min(90,w+Math.random()*9);const b=$("#bar");if(b)b.style.width=w+"%"},350);
   try{const path=`${me.slug}/${Date.now()}_${f.name.replace(/[^\w.\-]/g,"_")}`;
     const {error}=await db.storage.from(BUCKET).upload(path,f,{contentType:f.type||undefined,upsert:false});if(error)throw error;
     $("#bar").style.width="100%";
+    /* if a text was sent while uploading, wait for the cooldown to end */
+    while(coolLeft(active)>0||sending[active])await new Promise(r=>setTimeout(r,300));
     await send({file_path:path,file_name:f.name,file_type:f.type||"application/octet-stream",file_size:f.size});toast("Uploaded","ok")}
   catch(err){fail("Upload failed",err)}finally{clearInterval(iv);setTimeout(()=>st.textContent="",600)}};
 
@@ -689,7 +706,11 @@ function dmOpenWith(id){const p=U.find(x=>x.id===id);if(!p||id===me.id)return;
 async function dmSend(){const t=$("#dmin").value.trim();if(!t||!dmCanSend())return;
   const p=U.find(x=>x.id===dmPeer);if(!p||isBlocked(p))return toast("That person isn't available.","err");
   const row={conv:convKey(me.id,p.id),sender_id:me.id,sender_name:me.name,sender_role:me.role,receiver_id:p.id,receiver_name:p.name,content:t};
-  const {data,error}=await db.from("dms").insert(row).select().single();
+  const k=row.conv;if(!coolCheck(k))return;
+  sending[k]=true;let res;
+  try{res=await db.from("dms").insert(row).select().single()}finally{sending[k]=false}
+  const {data,error}=res;
+  if(!error){coolEnd[k]=Date.now()+COOL}
   if(error)return fail("Message not sent",error);
   $("#dmin").value="";if(!dms.some(m=>m.id===data.id)){dms.push(data);dms.sort((a,b)=>new Date(a.created_at)-new Date(b.created_at))}
   dmView=row.conv;renderDM()}
