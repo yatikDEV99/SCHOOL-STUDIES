@@ -172,7 +172,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 #mp h3{font-size:1rem;display:flex;justify-content:space-between;align-items:center;margin-bottom:.6rem}
 #ytwrap{aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000}
 #ytwrap iframe{width:100%;height:100%;border:0}
-#plist{max-height:170px;overflow:auto;margin:.6rem 0;display:flex;flex-direction:column;gap:.3rem}
+#mplist{max-height:170px;overflow:auto;margin:.6rem 0;display:flex;flex-direction:column;gap:.3rem}
 .trk{display:flex;align-items:center;gap:.5rem;padding:.5rem .6rem;border-radius:10px;background:transparent;text-align:left;font-size:.8rem;width:100%;transition:.2s;border:1px solid transparent}
 .trk span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .trk:hover{background:rgba(255,95,168,.15);transform:translateX(5px)}
@@ -384,7 +384,7 @@ aside .logo,.me .dev,.me .who{display:none}
 <div id="mp" class="glass hide">
   <h3>🎧 Phonk Player <button class="ghost" id="mpx" aria-label="Hide player">▾</button></h3>
   <div id="ytwrap"><div id="yt"></div></div>
-  <div id="plist"></div>
+  <div id="mplist"></div>
   <div class="add"><input id="yu" type="text" placeholder="Paste a YouTube link to add" autocomplete="off"><button class="btn" id="ya">Add</button></div>
   <p class="sub" style="margin:.5rem 0 0;font-size:.7rem">Streams from YouTube. Music keeps playing while you chat. <a href="https://www.youtube.com/results?search_query=phonk" target="_blank" rel="noopener" style="color:var(--c)">Find more phonk</a></p>
 </div>
@@ -965,7 +965,7 @@ const DEF=[{t:"NOCTURNE · arael (new wave & phonk mix)",v:"5gIySrUl5p4"},{t:"Dr
 let custom=[];try{custom=JSON.parse(localStorage.getItem("phonk")||"[]")}catch(e){}
 let ytp=null,ytReady=false,cur=-1,pend=-1,ytLoading=false;
 const songs=()=>[...DEF,...custom];
-function plist(){$("#plist").innerHTML=songs().map((x,i)=>`<button class="trk ${i===cur?"on":""}" data-i="${i}"><span>${esc(x.t)}</span>${i>=DEF.length?`<i data-rm="${i-DEF.length}" title="Remove">✕</i>`:""}</button>`).join("")}
+function plist(){$("#mplist").innerHTML=songs().map((x,i)=>`<button class="trk ${i===cur?"on":""}" data-i="${i}"><span>${esc(x.t)}</span>${i>=DEF.length?`<i data-rm="${i-DEF.length}" title="Remove">✕</i>`:""}</button>`).join("")}
 function loadYT(){if(ytLoading)return;ytLoading=true;
   window.onYouTubeIframeAPIReady=()=>{ytp=new YT.Player("yt",{width:"100%",height:"100%",playerVars:{playsinline:1,rel:0},events:{onReady:()=>{ytReady=true;if(pend>=0)play(pend)},onError:()=>toast("This video can't play here. Pick another or open it on YouTube.","err")}})};
   const t=document.createElement("script");t.src="https://www.youtube.com/iframe_api";t.onerror=()=>{ytLoading=false;toast("Could not load the YouTube player. Check your connection.","err")};document.head.append(t)}
@@ -975,7 +975,7 @@ function parseYT(u){u=u.trim();let l=(u.match(/[?&]list=([\w-]+)/)||[])[1];let v
   if(!v&&/^[\w-]{11}$/.test(u))v=u;return l&&!v?{l}:v?{v}:null}
 $("#mus").onclick=()=>{const m=$("#mp");m.classList.toggle("hide");if(!m.classList.contains("hide")){plist();loadYT()}};
 $("#mpx").onclick=()=>$("#mp").classList.add("hide");
-$("#plist").onclick=e=>{const r=e.target.closest("[data-rm]");if(r){e.stopPropagation();custom.splice(+r.dataset.rm,1);localStorage.setItem("phonk",JSON.stringify(custom));cur=-1;plist();return}
+$("#mplist").onclick=e=>{const r=e.target.closest("[data-rm]");if(r){e.stopPropagation();custom.splice(+r.dataset.rm,1);localStorage.setItem("phonk",JSON.stringify(custom));cur=-1;plist();return}
   const b=e.target.closest("[data-i]");if(b)play(+b.dataset.i)};
 $("#ya").onclick=()=>{const r=parseYT($("#yu").value);if(!r)return toast("That doesn't look like a YouTube video or playlist link.","err");
   custom.push({t:"Custom · "+(r.v||r.l).slice(0,11),...r});try{localStorage.setItem("phonk",JSON.stringify(custom))}catch(e){}
