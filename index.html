@@ -251,6 +251,7 @@ aside .logo,.me .dev,.me .who{display:none}
     <div id="up-only" hidden>
       <span class="lbl">Confirm password</span>
       <input id="pw2" type="password" maxlength="72" placeholder="Type the password again" autocomplete="new-password">
+      <input id="inv" type="password" placeholder="Class invite code">
     </div>
     <p class="hint" id="hint" role="alert"></p>
     <button class="btn" id="go" style="width:100%">Log in</button>
@@ -360,15 +361,6 @@ aside .logo,.me .dev,.me .who{display:none}
   </main>
 </div>
 
-<div class="modal" id="apw">
-  <div class="box glass" style="width:min(380px,100%)">
-    <div class="hd" style="padding:0 0 .8rem"><h2>🛡️ Admin access</h2><button class="ghost" id="apcl">✕</button></div>
-    <span class="lbl">Admin password</span>
-    <input id="apin" type="password" maxlength="72" placeholder="Enter admin password" autocomplete="off">
-    <p class="hint" id="aphint" role="alert"></p>
-    <button class="btn" id="apgo" style="width:100%">Unlock</button>
-  </div>
-</div>
 <div class="modal" id="admin">
   <div class="box glass">
     <div class="hd" style="padding:0 0 .8rem"><h2>Debug / Admin Panel</h2><button class="ghost" id="cl">✕</button></div>
@@ -408,7 +400,6 @@ const SUPABASE_ANON_KEY="sb_publishable_ydLTyu-mTq2HlWoVnDcnZg_UaBVhHdJ";
 const BUCKET="shared-files",MAX=50*1024*1024,CLASSES=["6A","6B"],DOMAIN="studyspace.app";
 /* Owner = the one and only admin. Admin tools unlock with a password (stored only as a salted hash). */
 const OWNER_ID="yatik anand|6a";
-const ADMIN_SALT="pkeIS+D44vuIq+xMUM/0Cw==",ADMIN_HASH="dZ4AVGgxF9BoR8uG0m2UCshjQFuXoPmuP94ZGOuzDCQ=";
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -426,7 +417,7 @@ const size=b=>b<1024?b+" B":b<1048576?(b/1024).toFixed(1)+" KB":(b/1048576).toFi
 const time=d=>new Date(d).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
 const ico=m=>{const e=(m.file_name||"").split(".").pop().toLowerCase();return /^pdf$/.test(e)?"📕":/^docx?$|^odt$|^rtf$/.test(e)?"📘":/^pptx?$|^odp$/.test(e)?"📙":/^xlsx?$|^csv$|^ods$/.test(e)?"📗":/^(zip|rar|7z|tar|gz)$/.test(e)?"🗜️":/^(mp3|wav|ogg|m4a)$/.test(e)?"🎵":/^txt$|^md$/.test(e)?"📝":"📄"};
 const kind=t=>(t||"").startsWith("image/")?"img":(t||"").startsWith("video/")?"vid":"doc";
-const badge=(r,a)=>a?'<span class="badge Student">Student</span><span class="badge Owner">👑 Owner</span><span class="badge adm">Admin</span>':`<span class="badge ${r}">${r}</span>`;
+const badge=(r,a)=>a?'<span class="badge Student">Student</span><span class="badge Owner">👑 Owner</span><span class="badge adm">Admin</span>':`<span class="badge ${esc(r)}">${esc(r)}</span>`;
 const isOwner=()=>!!me&&me.id===OWNER_ID;
 const isAdmin=()=>isOwner()&&adminOn;
 const isMod=()=>!!me&&(isOwner()||me.role==="Teacher");
@@ -526,7 +517,7 @@ $("#go").onclick=async()=>{
         if(r.error)throw new Error(`${n} is already registered in ${cls}. Use "Log in".`)}
       if(r.error)throw r.error;
       if(!r.data.session)throw new Error('Sign-up is not finished: turn OFF "Confirm email" in Supabase.');
-      const g=await db.rpc("register");if(g.error){await db.auth.signOut();throw g.error}}
+      const g=await db.rpc("register",{code:$("#inv").value.trim()});if(g.error){await db.auth.signOut();throw g.error}}
     else{
       const r=await db.auth.signInWithPassword(creds);
       if(r.error)throw new Error('Wrong name, class or password. First time after the update? Use "Create account".')}
@@ -557,7 +548,7 @@ function paintWho(){$("#who").innerHTML=`<b>${esc(me.name)}</b> ${badge(me.role,
 
 async function start(){
   $("#app").style.display="grid";active=me.class;users=U;paintWho();paintMute();setInterval(paintMute,5000);
-  try{adminOn=isOwner()&&sessionStorage.getItem("adm")==="1"}catch(e){adminOn=false}
+  adminOn=isOwner();
   $("#dbg").hidden=!isOwner();
   $("#clsw").hidden=!isMod();$$("#clsw button").forEach(b=>b.classList.toggle("on",b.dataset.k===active));
   renderMembers();await loadMsgs();loadDMs();initTools();
@@ -583,8 +574,16 @@ async function start(){
 
 /* data */
 async function loadMsgs(){const {data,error}=await db.from("messages").select("*").eq("class",active).order("created_at").limit(300);if(error)return fail("Could not load messages",error);msgs=data;render()}
-const pub=p=>db.storage.from(BUCKET).getPublicUrl(p).data.publicUrl;
-
+const urls={},asked={};
+const pub=p=>urls[p]||"";
+async function signFiles(){
+  const need=msgs.map(m=>m.file_path).filter(p=>p&&!(Date.now()-asked[p]<3000000));
+  if(!need.length)return;
+  need.forEach(p=>asked[p]=Date.now());
+  const {data,error}=await db.storage.from(BUCKET).createSignedUrls(need,3600);
+  if(error)return fail("Could not open files",error);
+  data.forEach(d=>urls[d.path]=d.signedUrl);render();
+}
 /* render */
 function mediaHTML(m){if(!m.file_path)return"";const u=pub(m.file_path),k=kind(m.file_type);
   if(k==="img")return`<a href="${u}" target="_blank" rel="noopener"><img class="media" loading="lazy" src="${u}" alt="${esc(m.file_name)}"></a>`;
@@ -594,6 +593,7 @@ function fileBar(m){if(!m.file_path)return"";const u=pub(m.file_path);
   return`<div class="file"><span>${ico(m)} ${esc(m.file_name)} · ${size(m.file_size||0)}</span><a class="ghost" href="${u}" download="${esc(m.file_name)}" target="_blank" rel="noopener">⬇ Download</a></div>`}
 const seen=new Set();
 function render(){
+  signFiles();
   const L=$("#msgs"),near=L.scrollHeight-L.scrollTop-L.clientHeight<140;
   L.innerHTML=msgs.length?msgs.map(m=>{const nw=!seen.has(m.id);seen.add(m.id);const adm=users.find(u=>u.id===m.user_id)?.is_admin;return`<div class="msg ${m.user_id===me.id?"mine":""} ${nw?"new":""}">
     <div class="meta"><b>${esc(m.user_name)}</b>${badge(m.role,adm)}<span>${time(m.created_at)}</span>${isMod()||m.user_id===me.id?`<button class="x" data-del="${m.id}" title="Delete">✕</button>`:""}${m.user_id!==me.id&&m.user_id!==OWNER_ID&&!isMod()?`<button class="x" data-rep="${m.id}" title="Report this message">🚩</button>`:""}</div>
@@ -672,7 +672,7 @@ $("#fi").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)re
   if(f.size>MAX)return toast(`File too large (${size(f.size)}). Max is 50 MB.`,"err");
   const st=$("#upst");st.innerHTML=`Uploading ${esc(f.name)} (${size(f.size)})… <div id="bar"></div>`;
   let w=5,iv=setInterval(()=>{w=Math.min(90,w+Math.random()*9);const b=$("#bar");if(b)b.style.width=w+"%"},350);
-  try{const path=`${me.slug}/${Date.now()}_${f.name.replace(/[^\w.\-]/g,"_")}`;
+  try{const path=`${me.auth_id}/${Date.now()}_${f.name.replace(/[^\w.\-]/g,"_")}`;
     const {error}=await db.storage.from(BUCKET).upload(path,f,{contentType:f.type||undefined,upsert:false});if(error)throw error;
     $("#bar").style.width="100%";
     /* if a text was sent while uploading, wait for the cooldown to end */
@@ -840,7 +840,8 @@ $("#hwsave").onclick=hwAdd;$("#hwcancel").onclick=()=>$("#hwform").hidden=true;
 const pollClosed=p=>!!p.closed||(!!p.closes_at&&new Date(p.closes_at)<=new Date());
 async function loadPolls(){
   const [a,b]=await Promise.all([db.from("polls").select("*").order("created_at",{ascending:false}).limit(100),db.from("poll_votes").select("*").limit(5000)]);
-  if(a.error||b.error)return toolFail("Could not load polls",a.error||b.error);polls=a.data;votes=b.data;renderPolls()}
+  if(a.error||b.error)return toolFail("Could not load polls",a.error||b.error);const c=await db.rpc("poll_answers");if(c.error)return toolFail("Could not load answers",c.error);
+  polls=a.data;votes=b.data;polls.forEach(p=>p.correct=c.data.find(x=>x.poll_id===String(p.id))?.correct??null);renderPolls()}
 function pollCard(p){
   const opts=p.options||[],vs=votes.filter(v=>v.poll_id===p.id),mv=vs.find(v=>v.user_id===me.id),closed=pollClosed(p),quiz=p.kind==="quiz",total=vs.length;
   const counts=opts.map((_,i)=>vs.filter(v=>v.choice===i).length),showRes=!!mv||closed;
@@ -856,23 +857,24 @@ function pollCard(p){
     <div class="foot"><span class="sub">By ${esc(p.created_by_name)} · ${total} vote${total===1?"":"s"}</span>${isMod()?`${closed?"":`<button class="ghost" data-pclose="${p.id}">🔒 Close</button>`}<button class="ghost bad" data-pdel="${p.id}" title="Delete">🗑</button>`:""}</div></div>`}
 function renderPolls(){if(!me)return;const vc=viewClass();$("#pcls").textContent="Class "+vc;
   const list=polls.filter(p=>p.class===vc).sort((a,b)=>pollClosed(a)-pollClosed(b)||new Date(b.created_at)-new Date(a.created_at));
-  const qm=new Map(list.filter(p=>p.kind==="quiz").map(p=>[p.id,p])),sc=new Map();
+  const qm=new Map(list.filter(p=>p.kind==="quiz"&&p.correct!=null).map(p=>[p.id,p])),sc=new Map();
   for(const v of votes){const q=qm.get(v.poll_id);if(!q)continue;const s=sc.get(v.user_id)||{n:v.user_name,c:0,t:0};s.t++;if(v.choice===q.correct)s.c++;sc.set(v.user_id,s)}
   const top=[...sc.values()].sort((a,b)=>b.c-a.c||a.t-b.t).slice(0,5);
   const board=top.length?`<div class="card2"><b class="hwt">🏆 Quiz leaderboard · Class ${esc(vc)}</b>${top.map((s,i)=>`<div class="res"><span>${["🥇","🥈","🥉","4.","5."][i]} ${esc(s.n)}</span><span>${s.c} / ${s.t} correct</span></div>`).join("")}</div>`:"";
   $("#plist").innerHTML=(list.length?list.map(pollCard).join(""):'<div class="empty">📊 No polls or quizzes yet.</div>')+board}
-async function vote(id,i){const p=polls.find(x=>x.id===id);if(!p)return;if(pollClosed(p)){renderPolls();return toast("This one is closed.","err")}
-  const row={poll_id:id,user_id:me.id,user_name:me.name,choice:i};
-  const {error}=await db.from("poll_votes").insert(row);
-  if(error)return error.code==="23505"?(loadPolls(),toast("You already answered.","err")):fail("Vote failed",error);
-  votes.push(row);renderPolls();toast(p.kind==="quiz"?(i===p.correct?"✅ Correct!":"❌ Not quite"):"Vote saved","ok")}
+async function vote(id,i){
+  const {error}=await db.rpc("cast_vote",{pid:String(id),pick:i});
+  if(error)return fail("Vote failed",error);
+  await loadPolls();toast("Answer saved","ok")}
 async function pollAdd(){
   const q=$("#pq").value.trim(),opts=$("#popts").value.split("\n").map(s=>s.trim()).filter(Boolean).slice(0,6),kind=$("#pkind").value;
   if(!q||opts.length<2)return toast("Write a question and at least 2 options, one per line.","err");
   let correct=null;if(kind==="quiz"){correct=Number($("#pcor").value)-1;if(!Number.isInteger(correct)||correct<0||correct>=opts.length)return toast("Correct option number must be between 1 and "+opts.length+".","err")}
   const mins=Math.max(0,Math.min(1440,Number($("#pmin").value)||0)),cl=$("#pclass").value;
-  const rows=(cl==="both"?CLASSES:[cl]).map(c=>({class:c,kind,question:q,options:opts,correct,closes_at:mins?new Date(Date.now()+mins*60000).toISOString():null,created_by_id:me.id,created_by_name:me.name}));
-  const {error}=await db.from("polls").insert(rows);if(error)return fail("Could not post",error);
+  for(const c of (cl==="both"?CLASSES:[cl])){
+    const {error}=await db.rpc("create_poll",{cls:c,k:kind,q,opts,ans:correct,mins});
+    if(error)return fail("Could not post",error);
+  }
   ["pq","popts","pcor"].forEach(i=>$("#"+i).value="");$("#pmin").value="0";$("#pform").hidden=true;toast("Posted","ok");loadPolls()}
 async function pollClose(id){if(!isMod())return;const {error}=await db.from("polls").update({closed:true}).eq("id",id);if(error)return fail("Close failed",error);await loadPolls()}
 async function pollDel(id){if(!isMod()||!confirm("Delete this and all its votes?"))return;const {error}=await db.from("polls").delete().eq("id",id);if(error)return fail("Delete failed",error);await loadPolls()}
@@ -909,19 +911,7 @@ const banStr=u=>!u.blocked_until?"":forever(u)?"forever":u.blocked_until;
 const lineOf=(u,o={})=>JSON.stringify([u.name,u.class,o.role??u.role,(o.admin??u.is_admin)?1:0,u.salt,u.hash,o.ban??banStr(u)])+",";
 function openDebug(){
   if(!isOwner())return toast("Admins only.","err");
-  if(!adminOn){$("#aphint").textContent="";$("#apin").value="";$("#apw").classList.add("on");setTimeout(()=>$("#apin").focus(),50);return}
   $("#helper").innerHTML="";loadAccounts().then(renderAdmin);renderAdmin();$("#admin").classList.add("on")}
-let apTries=0,apLock=0;
-async function unlockAdmin(){const h=$("#aphint");
-  if(Date.now()<apLock){h.textContent="Too many attempts. Wait 30 seconds.";return}
-  let ok=false;try{ok=await hashPw($("#apin").value,unb64(ADMIN_SALT))===ADMIN_HASH}catch(e){}
-  if(!ok){apTries++;if(apTries>=5){apLock=Date.now()+30000;apTries=0}h.textContent="Wrong admin password.";return}
-  apTries=0;adminOn=true;try{sessionStorage.setItem("adm","1")}catch(e){}
-  $("#apw").classList.remove("on");$("#apin").value="";toast("Admin unlocked","ok");openDebug()}
-$("#apgo").onclick=unlockAdmin;
-$("#apin").onkeydown=e=>{if(e.key==="Enter")unlockAdmin()};
-$("#apcl").onclick=()=>$("#apw").classList.remove("on");
-$("#apw").onclick=e=>{if(e.target.id==="apw")e.target.classList.remove("on")};
 function renderAdmin(){
   $("#ulist").innerHTML=U.length?U.map(u=>`<div class="urow"><span><b>${esc(u.name)}</b> <span class="badge Student">${esc(u.class)}</span>${badge(u.role,u.is_admin)}${isBlocked(u)?` <span class="badge" style="background:var(--bad);color:#fff">Blocked${forever(u)?"":" until "+new Date(u.blocked_until).toLocaleDateString()}</span>`:""}</span>
     ${isBlocked(u)?`<button class="ghost" data-unb="${u.id}">Unblock</button>`:`<button class="ghost bad" data-blk="${u.id}" ${u.is_admin?"disabled":""}>Block</button>`}
