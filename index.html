@@ -392,7 +392,7 @@ aside .logo,.me .dev,.me .who{display:none}
       <div class="panel" id="replist"></div>
     </section>
   <section class="pane" id="p-bot">
-      <div class="hd"><h2>🤖 YATIK Bot</h2><span class="sub" style="margin:0;font-size:.75rem">AI helper · can see homework, polls, files, chat &amp; members</span></div>
+      <div class="hd"><h2>🤖 YATIK Bot</h2><span class="sub" style="margin:0;font-size:.75rem">AI helper · can see homework, polls, files, chat &amp; members · chats may be reviewed by teachers</span></div>
       <div class="list" id="botmsgs"></div>
       <div class="composer">
         <input id="botin" type="text" placeholder="Ask YATIK anything about studies or the site…" maxlength="500" autocomplete="off">
@@ -524,7 +524,7 @@ const forever=u=>new Date(u.blocked_until).getFullYear()>=9000;
 const banVal=s=>!s?null:s==="forever"?"9999-12-31T00:00:00Z":(isNaN(new Date(s))?null:new Date(s).toISOString());
 /* accounts from the Supabase "accounts" table (only the owner is an admin) */
 const emailOf=k=>k.replace(/ /g,".").replace("|","_").replace(/'/g,"+")+"@studyspace.app";
-const toU=r=>({auth_id:r.auth_id,id:r.id,slug:r.id.replace(/[^a-z0-9]+/g,"-"),name:r.name,class:r.class,role:r.role,is_admin:r.id===OWNER_ID,blocked_until:r.blocked_until,muted_until:r.muted_until,approved:true,db:true});
+const toU=r=>({auth_id:r.auth_id,id:r.id,slug:r.id.replace(/[^a-z0-9]+/g,"-"),name:r.name,class:r.class,role:r.role,is_admin:r.id===OWNER_ID,blocked_until:r.blocked_until,muted_until:r.muted_until,bot_muted_until:r.bot_muted_until,approved:true,db:true});
 /* accounts from the ROSTER above (can be admins) */
 const ROSTER_U=ROSTER.map(r=>({id:keyOf(r[0],r[1]),slug:keyOf(r[0],r[1]).replace(/[^a-z0-9]+/g,"-"),name:r[0],class:r[1],role:r[2],is_admin:!!r[3],salt:r[4],hash:r[5],blocked_until:banVal(r[6]),approved:true}));
 let U=[...ROSTER_U];
@@ -652,7 +652,7 @@ function render(){
 function renderMembers(){
   const ok=U.filter(u=>!isBlocked(u)&&(u.class===active||u.role==="Teacher"||u.is_admin));
   $("#mcnt").textContent=ok.length+" members in "+active;$("#pendbox").innerHTML="";
-  $("#mlist").innerHTML=ok.length?ok.map(u=>`<div class="mem"><div class="av">${esc(u.name[0].toUpperCase())}</div><div style="flex:1"><b>${esc(u.name)}</b>${badge(u.role,u.is_admin)}<span class="badge" style="background:var(--c);color:#07153a">${esc(u.class)}</span>${isMuted(u)?'<span class="badge" style="background:var(--bad);color:#fff">🔇 Muted</span>':""}</div>${u.id!==me.id?`<button class="ghost" data-dmto="${u.id}" title="Personal message">✉️</button>`:""}${isMod()&&u.id!==OWNER_ID&&u.id!==me.id?`<button class="ghost" data-mute="${u.id}">${isMuted(u)?"🔊 Unmute":"🔇 Mute"}</button><button class="ghost bad" data-kick="${u.id}">Kick</button>`:""}${u.id===me.id?'<span class="dot" title="You"></span>':""}</div>`).join(""):'<div class="empty">No members yet.</div>'}
+  $("#mlist").innerHTML=ok.length?ok.map(u=>`<div class="mem"><div class="av">${esc(u.name[0].toUpperCase())}</div><div style="flex:1"><b>${esc(u.name)}</b>${badge(u.role,u.is_admin)}<span class="badge" style="background:var(--c);color:#07153a">${esc(u.class)}</span>${isMuted(u)?'<span class="badge" style="background:var(--bad);color:#fff">🔇 Muted</span>':""}${isMod()&&isBotMuted(u)?'<span class="badge" style="background:var(--bad);color:#fff">🤖 AI muted</span>':""}</div>${u.id!==me.id?`<button class="ghost" data-dmto="${u.id}" title="Personal message">✉️</button>`:""}${isMod()&&u.id!==OWNER_ID&&u.id!==me.id?`<button class="ghost" data-mute="${u.id}">${isMuted(u)?"🔊 Unmute":"🔇 Mute"}</button><button class="ghost" data-botmute="${u.id}">${isBotMuted(u)?"🤖 Unmute AI":"🤖 Mute AI"}</button><button class="ghost bad" data-kick="${u.id}">Kick</button>`:""}${u.id===me.id?'<span class="dot" title="You"></span>':""}</div>`).join(""):'<div class="empty">No members yet.</div>'}
 
 /* delete */
 async function delMsg(id){const m=msgs.find(x=>x.id===id);if(!m||!confirm("Delete this "+(m.file_path?"file/":"")+"message?"))return;
@@ -946,6 +946,16 @@ $('.tab[data-t="rep"]').addEventListener("click",()=>renderReps());
 setInterval(()=>{if(!me)return;if(tabOpen("poll")&&polls.some(p=>p.closes_at&&!pollClosed(p)))renderPolls();if(tabOpen("hw"))renderHW()},10000);
 
 /* ---------- YATIK Bot ---------- */
+const isBotMuted=u=>!!u?.bot_muted_until&&new Date(u.bot_muted_until)>new Date();
+async function botMute(id){const u=U.find(x=>x.id===id);
+  if(!u||id===OWNER_ID||id===me.id||!isMod())return;
+  if(!u.db)return toast("This account is fixed in the ROSTER and can't be changed here.","err");
+  const on=isBotMuted(u);
+  if(!confirm(on?"Let "+u.name+" use YATIK Bot again?":"Stop "+u.name+" from using YATIK Bot for 24 hours?"))return;
+  const until=on?null:new Date(Date.now()+864e5).toISOString();
+  const {error}=await db.from("accounts").update({bot_muted_until:until}).eq("id",id);if(error)return fail("Could not update",error);
+  await loadAccounts();renderMembers();toast(on?u.name+" can use the bot again":u.name+" was muted from the bot","ok")}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-botmute]");if(b)botMute(b.dataset.botmute)});
 let botHist=[],botBusy=false;
 function botCtx(){
   const vc=viewClass();
@@ -966,6 +976,7 @@ async function botSend(){
   botHist.push({role:"user",text:t});$("#botin").value="";botBusy=true;$("#botsend").disabled=true;
   botHist.push({role:"assistant",text:"Thinking…"});botDraw();
   let reply="Sorry, something went wrong.";
+  if(!isMod()&&isBotMuted(me)){botHist[botHist.length-1]={role:"assistant",text:"YATIK Bot isn't available for you right now."};botBusy=false;$("#botsend").disabled=false;botDraw();return}
   try{
     const {data,error}=await db.functions.invoke("study-helper",{body:{messages:botHist.slice(0,-1),context:botCtx()}});
     if(error){let m=error.message;try{m=(await error.context.json()).error||m}catch(e){}throw new Error(m)}
