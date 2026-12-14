@@ -959,12 +959,13 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-botmute]")
 let botHist=[],botBusy=false;
 function botCtx(){
   const vc=viewClass();
+  const roleOf=u=>u.id===OWNER_ID?"Owner (the site owner and admin, creator of StudySpace)":u.role;
   const hwl=hw.filter(h=>h.class===vc).slice(0,15).map(h=>`- ${h.subject}: ${h.title} (due ${h.due_date})${h.details?" · "+h.details:""}`).join("\n")||"none";
   const pl=polls.filter(p=>p.class===vc).slice(0,8).map(p=>`- ${p.kind}: ${p.question} [${(p.options||[]).join(" / ")}] ${pollClosed(p)?"closed":"open"}`).join("\n")||"none";
   const ch=msgs.slice(-20).map(m=>`${m.user_name}: ${(m.content||"(file: "+m.file_name+")").slice(0,150)}`).join("\n")||"none";
   const fl=msgs.filter(m=>m.file_path).slice(-15).map(m=>`- ${m.file_name} (by ${m.user_name})`).join("\n")||"none";
-  const mem=U.filter(u=>!isBlocked(u)&&(u.class===vc||u.role==="Teacher")).slice(0,60).map(u=>`${u.name} (${u.role}, ${u.class})`).join(", ");
-  return `Today: ${new Date().toDateString()}\nUser: ${me.name}, ${me.role}, class ${me.class}\nClass shown: ${vc}\n\nHOMEWORK:\n${hwl}\n\nPOLLS & QUIZZES (answers hidden):\n${pl}\n\nRECENT CLASS CHAT:\n${ch}\n\nSHARED FILES:\n${fl}\n\nMEMBERS: ${mem}`}
+  const mem=U.filter(u=>!isBlocked(u)&&(u.class===vc||u.role==="Teacher"||u.id===OWNER_ID)).slice(0,60).map(u=>`${u.name} (${roleOf(u)}, ${u.class})`).join(", ");
+  return `Today: ${new Date().toDateString()}\nUser: ${me.name}, role: ${roleOf(me)}, class ${me.class}\nRoles on this site: Owner (full control), Teacher (can moderate, post homework and polls), Student.\nClass shown: ${vc}\n\nHOMEWORK:\n${hwl}\n\nPOLLS & QUIZZES (answers hidden):\n${pl}\n\nRECENT CLASS CHAT:\n${ch}\n\nSHARED FILES:\n${fl}\n\nMEMBERS: ${mem}`}
 function botDraw(){
   const L=$("#botmsgs");
   L.innerHTML=botHist.length?botHist.map(m=>`<div class="msg ${m.role==="user"?"mine":""}"><div class="meta"><b>${m.role==="user"?esc(me.name):"🤖 YATIK Bot"}</b></div><div class="txt">${esc(m.text)}</div></div>`).join("")
