@@ -310,6 +310,7 @@ aside .logo,.me .dev,.me .who{display:none}
     <button class="tab" data-t="dm">✉️ Personal <span class="badge" id="dmbadge" hidden style="background:var(--bad);color:#fff">0</span></button>
     <button class="tab" data-t="hw">📚 Homework</button>
     <button class="tab" data-t="poll">📊 Polls &amp; Quiz</button>
+    <button class="tab" data-t="bot">🤖 YATIK Bot</button>
     <button class="tab" data-t="rep" id="reptab" hidden>🚩 Reports <span class="badge" id="repbadge" hidden style="background:var(--bad);color:#fff">0</span></button>
     <div class="me">
       <div class="who" id="who"></div>
@@ -389,6 +390,14 @@ aside .logo,.me .dev,.me .who{display:none}
     <section class="pane" id="p-rep">
       <div class="hd"><h2>🚩 Reports</h2><div style="display:flex;gap:.6rem;align-items:center"><button class="ghost" id="repclr">Clear resolved</button><span class="sub" style="margin:0" id="repcnt"></span></div></div>
       <div class="panel" id="replist"></div>
+    </section>
+  <section class="pane" id="p-bot">
+      <div class="hd"><h2>🤖 YATIK Bot</h2><span class="sub" style="margin:0;font-size:.75rem">AI helper · can see homework, polls, files, chat &amp; members</span></div>
+      <div class="list" id="botmsgs"></div>
+      <div class="composer">
+        <input id="botin" type="text" placeholder="Ask YATIK anything about studies or the site…" maxlength="500" autocomplete="off">
+        <button class="btn" id="botsend">Send</button>
+      </div>
     </section>
   </main>
 </div>
@@ -935,6 +944,38 @@ $('.tab[data-t="hw"]').addEventListener("click",()=>renderHW());
 $('.tab[data-t="poll"]').addEventListener("click",()=>renderPolls());
 $('.tab[data-t="rep"]').addEventListener("click",()=>renderReps());
 setInterval(()=>{if(!me)return;if(tabOpen("poll")&&polls.some(p=>p.closes_at&&!pollClosed(p)))renderPolls();if(tabOpen("hw"))renderHW()},10000);
+
+/* ---------- YATIK Bot ---------- */
+let botHist=[],botBusy=false;
+function botCtx(){
+  const vc=viewClass();
+  const hwl=hw.filter(h=>h.class===vc).slice(0,15).map(h=>`- ${h.subject}: ${h.title} (due ${h.due_date})${h.details?" · "+h.details:""}`).join("\n")||"none";
+  const pl=polls.filter(p=>p.class===vc).slice(0,8).map(p=>`- ${p.kind}: ${p.question} [${(p.options||[]).join(" / ")}] ${pollClosed(p)?"closed":"open"}`).join("\n")||"none";
+  const ch=msgs.slice(-20).map(m=>`${m.user_name}: ${(m.content||"(file: "+m.file_name+")").slice(0,150)}`).join("\n")||"none";
+  const fl=msgs.filter(m=>m.file_path).slice(-15).map(m=>`- ${m.file_name} (by ${m.user_name})`).join("\n")||"none";
+  const mem=U.filter(u=>!isBlocked(u)&&(u.class===vc||u.role==="Teacher")).slice(0,60).map(u=>`${u.name} (${u.role}, ${u.class})`).join(", ");
+  return `Today: ${new Date().toDateString()}\nUser: ${me.name}, ${me.role}, class ${me.class}\nClass shown: ${vc}\n\nHOMEWORK:\n${hwl}\n\nPOLLS & QUIZZES (answers hidden):\n${pl}\n\nRECENT CLASS CHAT:\n${ch}\n\nSHARED FILES:\n${fl}\n\nMEMBERS: ${mem}`}
+function botDraw(){
+  const L=$("#botmsgs");
+  L.innerHTML=botHist.length?botHist.map(m=>`<div class="msg ${m.role==="user"?"mine":""}"><div class="meta"><b>${m.role==="user"?esc(me.name):"🤖 YATIK Bot"}</b></div><div class="txt">${esc(m.text)}</div></div>`).join("")
+    :`<div class="empty">🤖 Hi ${esc(me.name.split(" ")[0])}! I'm YATIK Bot.<br><span class="sub">Ask me about homework, quizzes, files, or any school topic.</span></div>`;
+  L.scrollTop=L.scrollHeight}
+async function botSend(){
+  const t=$("#botin").value.trim();if(!t||botBusy)return;
+  if(!coolCheck("bot"))return;
+  botHist.push({role:"user",text:t});$("#botin").value="";botBusy=true;$("#botsend").disabled=true;
+  botHist.push({role:"assistant",text:"Thinking…"});botDraw();
+  let reply="Sorry, something went wrong.";
+  try{
+    const {data,error}=await db.functions.invoke("study-helper",{body:{messages:botHist.slice(0,-1),context:botCtx()}});
+    if(error){let m=error.message;try{m=(await error.context.json()).error||m}catch(e){}throw new Error(m)}
+    reply=data.reply||reply;
+  }catch(e){reply="⚠️ "+(e.message||"Could not reach YATIK Bot.")}
+  botHist[botHist.length-1]={role:"assistant",text:reply};
+  coolEnd.bot=Date.now()+COOL;botBusy=false;$("#botsend").disabled=false;botDraw()}
+$("#botsend").onclick=botSend;
+$("#botin").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey)botSend()};
+$('.tab[data-t="bot"]').addEventListener("click",botDraw);
 
 /* tabs */
 $$(".tab").forEach(b=>b.onclick=()=>{$$(".tab,.pane").forEach(x=>x.classList.remove("on"));b.classList.add("on");$("#p-"+b.dataset.t).classList.add("on")});
