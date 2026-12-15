@@ -156,6 +156,7 @@ main{display:flex;flex-direction:column;min-height:0;overflow:hidden}
 textarea{width:100%;border-radius:12px;border:1px solid var(--line);background:rgba(0,0,0,.25);padding:.6rem;font:inherit;font-size:.7rem;word-break:break-all;color:var(--tx)}
 .hint{font-size:.78rem;color:var(--bad);text-align:left;margin:-.4rem 0 .9rem .2rem;min-height:1em}
 #pending{position:fixed;inset:0;display:none;place-items:center;padding:1rem;z-index:5}
+#pmsg{white-space:pre-line}
 .pend{padding:1rem 1.2rem;border-bottom:1px solid var(--line)}
 select.ghost option{background:#16123a;color:#ece9ff}
 button:disabled{opacity:.45;cursor:not-allowed}
@@ -453,6 +454,9 @@ const fail=(m,e)=>{let d=e?.message||e?.error_description||e?.details||(typeof e
   else if(/does not exist|schema cache|42P01/i.test(d+(e?.code||"")))d="Table missing. Run the SQL setup in Supabase first";
   else if(/row-level security|42501/i.test(d+(e?.code||"")))d="Blocked by Row Level Security. Re-run the policies from the SQL setup";
   else if(/Bucket not found/i.test(d))d="Storage bucket 'shared-files' not found. Run the bucket SQL";
+  else if(/COOLDOWN/.test(d))d="Slow down! Wait a few seconds";
+  else if(/Muted/.test(d))d="You are muted";
+  else if(/Blocked|IP_BANNED/.test(d))d="You are blocked";
   console.error(m+": "+d);toast(m+(d?": "+d:""),"err")};
 const size=b=>b<1024?b+" B":b<1048576?(b/1024).toFixed(1)+" KB":(b/1048576).toFixed(1)+" MB";
 const time=d=>new Date(d).toLocaleString([],{month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});
@@ -542,7 +546,25 @@ async function hashPw(pw,salt){const k=await crypto.subtle.importKey("raw",enc.e
 $$(".seg button").forEach(b=>b.onclick=()=>{mode=b.dataset.m;$$(".seg button").forEach(x=>x.classList.toggle("on",x===b));
   $("#up-only").hidden=mode!=="up";$("#go").textContent=mode==="up"?"Create account":"Log in";
   $("#pw").autocomplete=mode==="up"?"new-password":"current-password";$("#hint").textContent=""});
+$$(".seg button[data-m]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.m==="up")ipCheck()}));
 $$(".cbtn").forEach(b=>b.onclick=()=>{cls=b.dataset.c;$$(".cbtn").forEach(x=>x.classList.toggle("on",x===b))});
+async function banCheck(k,err){
+  if(!/banned/i.test(err?.message||""))return false;
+  const {data}=await db.rpc("check_ban",{k});showAccBan((data&&data[0])||{});return true}
+function showAccBan(b){
+  const f=b.blocked_until&&new Date(b.blocked_until).getFullYear()>=9000;
+  showWait(f?"🚫 Banned permanently":"⏳ Temporarily banned",null,
+    (f?"Ban type: PERMANENT":"Ban type: LIMITED"+(b.blocked_until?"\nEnds: "+new Date(b.blocked_until).toLocaleString([],{dateStyle:"full",timeStyle:"short"}):""))
+    +"\nReason: "+(b.block_reason||"No reason given")+(b.blocked_by?"\nBlocked by: "+b.blocked_by:""));
+  if(b.blocked_until&&!f){const pc=$("#pcount"),tick=()=>{const l=new Date(b.blocked_until)-new Date();if(l<=0){clearInterval(cd);location.reload();return}pc.textContent="Time left: "+fmtLeft(l)};tick();cd=setInterval(tick,1000)}}
+function showIpBan(b){
+  const f=b.banned_until&&new Date(b.banned_until).getFullYear()>=9000;
+  showWait(f?"🚫 Network blocked":"⏳ Network temporarily blocked",null,
+    (f?"Ban type: PERMANENT":"Ban type: LIMITED"+(b.banned_until?"\nEnds: "+new Date(b.banned_until).toLocaleString([],{dateStyle:"full",timeStyle:"short"}):""))
+    +"\nReason: "+(b.reason||"No reason given")+"\n\nYou cannot create a new account from this network.");
+  if(b.banned_until&&!f){const pc=$("#pcount"),tick=()=>{const l=new Date(b.banned_until)-new Date();if(l<=0){clearInterval(cd);location.reload();return}pc.textContent="Time left: "+fmtLeft(l)};tick();cd=setInterval(tick,1000)}}
+/* Is SQL batch me alag IP-check RPC nahi hai. IP ban sign-up ke waqt server error (IP_BANNED) se pakda jata hai. */
+async function ipCheck(){return false}
 $("#go").onclick=async()=>{
   const n=fixName($("#nm").value),pw=$("#pw").value,h=$("#hint");h.textContent="";
   if(!CLASSES.includes(cls)){h.textContent="Choose class 6A or 6B.";return}
@@ -550,31 +572,37 @@ $("#go").onclick=async()=>{
   if(pw.length<8){h.textContent="Password must be at least 8 characters.";return}
   if(mode==="up"&&pw!==$("#pw2").value){h.textContent="The two passwords don't match.";return}
   if(mode==="up"&&n.toLowerCase()==="yatik anand"&&keyOf(n,cls)!==OWNER_ID){h.textContent="That name is reserved.";return}
+  if(mode==="up"&&await ipCheck())return;
   $("#nm").value=n;$("#go").disabled=true;
+  const k=keyOf(n,cls),creds={email:emailOf(k),password:pw};
   try{
-    const k=keyOf(n,cls),creds={email:emailOf(k),password:pw};
     if(mode==="up"){
-      let r=await db.auth.signUp(creds);
-      if(r.error&&/already/i.test(r.error.message)){r=await db.auth.signInWithPassword(creds);
-        if(r.error)throw new Error(`${n} is already registered in ${cls}. Use "Log in".`)}
-      if(r.error)throw r.error;
-      if(!r.data.session)throw new Error('Sign-up is not finished: turn OFF "Confirm email" in Supabase.');
+      let r=await db.auth.signInWithPassword(creds);
+      if(r.error){
+        if(await banCheck(k,r.error))return;
+        r=await db.auth.signUp(creds);
+        if(r.error&&/already/i.test(r.error.message))throw new Error(`${n} is already registered in ${cls}. Use "Log in".`);
+        if(r.error)throw r.error;
+        if(!r.data.session)throw new Error('Sign-up is not finished: turn OFF "Confirm email" in Supabase.');
+      }
       const g=await db.rpc("register");if(g.error){await db.auth.signOut();throw g.error}}
     else{
       const r=await db.auth.signInWithPassword(creds);
-      if(r.error)throw new Error('Wrong name, class or password. First time after the update? Use "Create account".')}
+      if(r.error){if(await banCheck(k,r.error))return;
+        throw new Error('Wrong name, class or password. First time after the update? Use "Create account".')}}
     await loadAccounts();
     if(!U.some(x=>x.id===k)){await db.auth.signOut();throw new Error('No account found. Use "Create account".')}
     ls.set("user",k);await enter()}
-  catch(err){h.textContent=err?.message||"Something went wrong."}
-  $("#go").disabled=false};
+  catch(err){const m=/IP_BANNED\|(.*?)\|(.+)$/.exec(err?.message||"");
+    if(m)showIpBan({reason:m[1],banned_until:m[2]});else h.textContent=err?.message||"Something went wrong."}
+  finally{$("#go").disabled=false}};
 ["nm","pw","pw2"].forEach(i=>$("#"+i).onkeydown=e=>{if(e.key==="Enter")$("#go").click()});
 const logout=async()=>{await db.auth.signOut();clearInterval(poll);clearInterval(cd);ls.set("user","");if(chan)db.removeChannel(chan);location.reload()};
 $("#out").onclick=logout;$("#pout").onclick=logout;$("#pchk").onclick=()=>location.reload();
 
 let cd=null;
 const fmtLeft=ms=>{let s=Math.max(0,Math.floor(ms/1000));const d=Math.floor(s/86400);s%=86400;const h=Math.floor(s/3600);s%=3600;const m=Math.floor(s/60);s%=60;return(d?d+"d ":"")+(d||h?h+"h ":"")+m+"m "+s+"s"};
-function showWait(title,u,msg){clearInterval(cd);$("#pcount").textContent="";$("#ptitle").textContent=title;$("#pwho").textContent=`${u.name} · Class ${u.class}`;$("#pmsg").textContent=msg;
+function showWait(title,u,msg){clearInterval(cd);$("#pcount").textContent="";$("#ptitle").textContent=title;$("#pwho").textContent=u?`${u.name} · Class ${u.class}`:"";$("#pmsg").textContent=msg;
   $("#app").style.display="none";$("#login").style.display="none";$("#pending").style.display="grid"}
 async function enter(){
   const u=U.find(x=>x.id===ls.get("user"));if(!u)return;
@@ -652,7 +680,7 @@ function render(){
 function renderMembers(){
   const ok=U.filter(u=>!isBlocked(u)&&(u.class===active||u.role==="Teacher"||u.is_admin));
   $("#mcnt").textContent=ok.length+" members in "+active;$("#pendbox").innerHTML="";
-  $("#mlist").innerHTML=ok.length?ok.map(u=>`<div class="mem"><div class="av">${esc(u.name[0].toUpperCase())}</div><div style="flex:1"><b>${esc(u.name)}</b>${badge(u.role,u.is_admin)}<span class="badge" style="background:var(--c);color:#07153a">${esc(u.class)}</span>${isMuted(u)?'<span class="badge" style="background:var(--bad);color:#fff">🔇 Muted</span>':""}${isMod()&&isBotMuted(u)?'<span class="badge" style="background:var(--bad);color:#fff">🤖 AI muted</span>':""}</div>${u.id!==me.id?`<button class="ghost" data-dmto="${u.id}" title="Personal message">✉️</button>`:""}${isMod()&&u.id!==OWNER_ID&&u.id!==me.id?`<button class="ghost" data-mute="${u.id}">${isMuted(u)?"🔊 Unmute":"🔇 Mute"}</button><button class="ghost" data-botmute="${u.id}">${isBotMuted(u)?"🤖 Unmute AI":"🤖 Mute AI"}</button><button class="ghost bad" data-kick="${u.id}">Kick</button>`:""}${u.id===me.id?'<span class="dot" title="You"></span>':""}</div>`).join(""):'<div class="empty">No members yet.</div>'}
+  $("#mlist").innerHTML=ok.length?ok.map(u=>`<div class="mem"><div class="av">${esc(u.name[0].toUpperCase())}</div><div style="flex:1"><b>${esc(u.name)}</b>${badge(u.role,u.is_admin)}<span class="badge" style="background:var(--c);color:#07153a">${esc(u.class)}</span>${isMuted(u)?'<span class="badge" style="background:var(--bad);color:#fff">🔇 Muted</span>':""}${isMod()&&isBotMuted(u)?'<span class="badge" style="background:var(--bad);color:#fff">🤖 AI muted</span>':""}</div>${u.id!==me.id?`<button class="ghost" data-dmto="${u.id}" title="Personal message">✉️</button>`:""}${isMod()&&u.id!==OWNER_ID&&u.id!==me.id&&(isOwner()||u.role==="Student")?`<button class="ghost" data-mute="${u.id}">${isMuted(u)?"🔊 Unmute":"🔇 Mute"}</button><button class="ghost" data-botmute="${u.id}">${isBotMuted(u)?"🤖 Unmute AI":"🤖 Mute AI"}</button><button class="ghost bad" data-kick="${u.id}">Kick</button>`:""}${u.id===me.id?'<span class="dot" title="You"></span>':""}</div>`).join(""):'<div class="empty">No members yet.</div>'}
 
 /* delete */
 async function delMsg(id){const m=msgs.find(x=>x.id===id);if(!m||!confirm("Delete this "+(m.file_path?"file/":"")+"message?"))return;
@@ -838,7 +866,7 @@ function renderReps(){
   $("#replist").innerHTML=reps.length?reps.map(r=>{const u=U.find(x=>x.id===r.target_user_id);
     return`<div class="card2 ${r.status==="resolved"?"done":""}"><div class="hwtop"><span class="badge" style="background:var(--bad);color:#fff;margin:0">${r.status==="open"?"OPEN":"RESOLVED"}</span><span class="sub" style="margin:0;font-size:.78rem"><b>${esc(r.reporter_name)}</b> (${esc(r.class)}) reported <b>${esc(r.target_user_name)}</b> · ${r.kind==="dm"?"personal chat":"class chat"} · ${time(r.created_at)}</span></div>
     <div class="quote">${esc(r.content)}</div>${r.reason?`<div class="sub" style="margin:.2rem 0 0;font-size:.8rem">Reason: ${esc(r.reason)}</div>`:""}
-    <div class="foot">${r.status==="open"?`<button class="ghost" data-rres="${r.id}">✔ Resolve</button>`:""}<button class="ghost bad" data-rdelmsg="${r.id}">🗑 Delete message</button>${u&&u.id!==OWNER_ID?`<button class="ghost" data-mute="${esc(u.id)}">🔇 Mute</button><button class="ghost bad" data-kick="${esc(u.id)}">Kick</button>`:""}<button class="ghost" data-rdel="${r.id}" title="Remove report">✕</button></div></div>`}).join(""):'<div class="empty">🎉 No reports.</div>'}
+    <div class="foot">${r.status==="open"?`<button class="ghost" data-rres="${r.id}">✔ Resolve</button>`:""}<button class="ghost bad" data-rdelmsg="${r.id}">🗑 Delete message</button>${u&&u.id!==OWNER_ID&&(isOwner()||u.role==="Student")?`<button class="ghost" data-mute="${esc(u.id)}">🔇 Mute</button><button class="ghost bad" data-kick="${esc(u.id)}">Kick</button>`:""}<button class="ghost" data-rdel="${r.id}" title="Remove report">✕</button></div></div>`}).join(""):'<div class="empty">🎉 No reports.</div>'}
 async function repResolve(id){const {error}=await db.from("reports").update({status:"resolved"}).eq("id",id);if(error)return fail("Update failed",error);await loadReports()}
 async function repDel(id){const {error}=await db.from("reports").delete().eq("id",id);if(error)return fail("Delete failed",error);await loadReports()}
 async function repDelMsg(id){const r=reps.find(x=>x.id===id);if(!r||!isMod())return;if(!confirm("Delete the reported message?"))return;
@@ -1023,7 +1051,10 @@ $("#ulist").onclick=async e=>{
     const iso=n===0?"9999-12-31T00:00:00Z":new Date(Date.now()+n*864e5).toISOString();
     upd({blocked_until:iso},n===0?"Block permanently":`Block for ${n} day(s)`,lineOf(u,{ban:n===0?"forever":iso}))}
   else if(u=g("data-unb"))upd({blocked_until:null},"Unblock",lineOf(u,{ban:""}))
-  else if(u=g("data-tch")){const r=u.role==="Teacher"?"Student":"Teacher";upd({role:r},"Make "+r,lineOf(u,{role:r}))}
+  else if(u=g("data-tch")){const r=u.role==="Teacher"?"Student":"Teacher";
+    if(!u.db)return helper("Make "+r,u,lineOf(u,{role:r}));
+    const {error}=await db.rpc("admin_set_role",{target:u.id,new_role:r});if(error)return fail("Update failed",error);
+    await loadAccounts();renderAdmin();renderMembers();toast("Done","ok")}
   else if(u=g("data-rem")){
     if(!u.db)return helper("Delete account (permanent)",u,"",lineOf(u));
     if(!confirm("Delete the account of "+u.name+"? This cannot be undone."))return;
