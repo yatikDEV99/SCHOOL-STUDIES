@@ -313,6 +313,7 @@ aside .logo,.me .dev,.me .who{display:none}
     <button class="tab" data-t="poll">📊 Polls &amp; Quiz</button>
     <button class="tab" data-t="bot">🤖 YATIK Bot</button>
     <button class="tab" data-t="rep" id="reptab" hidden>🚩 Reports <span class="badge" id="repbadge" hidden style="background:var(--bad);color:#fff">0</span></button>
+    <button class="tab" data-t="block" id="blocktab" hidden>🚫 Block List <span class="badge" id="blockbadge" hidden style="background:var(--bad);color:#fff">0</span></button>
     <div class="me">
       <div class="who" id="who"></div>
       <div class="row">
@@ -391,6 +392,10 @@ aside .logo,.me .dev,.me .who{display:none}
     <section class="pane" id="p-rep">
       <div class="hd"><h2>🚩 Reports</h2><div style="display:flex;gap:.6rem;align-items:center"><button class="ghost" id="repclr">Clear resolved</button><span class="sub" style="margin:0" id="repcnt"></span></div></div>
       <div class="panel" id="replist"></div>
+    </section>
+    <section class="pane" id="p-block">
+      <div class="hd"><h2>🚫 Block List</h2><div style="display:flex;gap:.6rem;align-items:center"><button class="ghost" id="blkref">↻ Refresh</button><span class="sub" style="margin:0" id="blkcnt"></span></div></div>
+      <div class="panel" id="blocklist"></div>
     </section>
   <section class="pane" id="p-bot">
       <div class="hd"><h2>🤖 YATIK Bot</h2><span class="sub" style="margin:0;font-size:.75rem">AI helper · can see homework, polls, files, chat &amp; members · chats may be reviewed by teachers</span></div>
@@ -953,7 +958,7 @@ $("#pnewp").onclick=()=>openPForm("poll");$("#pnewq").onclick=()=>openPForm("qui
 $("#psave").onclick=pollAdd;$("#pcancel").onclick=()=>$("#pform").hidden=true;
 
 function initTools(){const m=isMod();
-  $("#reptab").hidden=!m;$("#hwnew").hidden=!m;$("#pnewp").hidden=!m;$("#pnewq").hidden=!m;
+  $("#reptab").hidden=!m;$("#blocktab").hidden=!m;$("#hwnew").hidden=!m;$("#pnewp").hidden=!m;$("#pnewq").hidden=!m;
   loadHW();loadPolls();loadReports()}
 const rHW=deb(()=>loadHW()),rPolls=deb(()=>loadPolls()),rRep=deb(()=>loadReports());
 document.addEventListener("click",e=>{const t=e.target;let b;
@@ -971,7 +976,7 @@ document.addEventListener("change",e=>{const c=e.target.closest("[data-hwdone]")
 $('.tab[data-t="hw"]').addEventListener("click",()=>renderHW());
 $('.tab[data-t="poll"]').addEventListener("click",()=>renderPolls());
 $('.tab[data-t="rep"]').addEventListener("click",()=>renderReps());
-setInterval(()=>{if(!me)return;if(tabOpen("poll")&&polls.some(p=>p.closes_at&&!pollClosed(p)))renderPolls();if(tabOpen("hw"))renderHW()},10000);
+setInterval(()=>{if(!me)return;if(tabOpen("poll")&&polls.some(p=>p.closes_at&&!pollClosed(p)))renderPolls();if(tabOpen("hw"))renderHW();if(tabOpen("block"))loadBlockList()},10000);
 
 /* ---------- YATIK Bot ---------- */
 const isBotMuted=u=>!!u?.bot_muted_until&&new Date(u.bot_muted_until)>new Date();
@@ -1020,6 +1025,41 @@ $('.tab[data-t="bot"]').addEventListener("click",botDraw);
 /* tabs */
 $$(".tab").forEach(b=>b.onclick=()=>{$$(".tab,.pane").forEach(x=>x.classList.remove("on"));b.classList.add("on");$("#p-"+b.dataset.t).classList.add("on")});
 
+/* ---------- block list (blocked accounts + banned IPs; teachers and owner) ---------- */
+let blocks={accounts:[],ips:[]};
+const banEnd=ts=>{const d=new Date(ts);return d.getFullYear()>=9000?"Permanent · never ends":"Until "+d.toLocaleString([],{dateStyle:"medium",timeStyle:"short"})+" ("+fmtLeft(d-new Date())+" left)"};
+async function loadBlockList(){
+  if(!isMod())return;
+  const {data,error}=await db.rpc("block_list");
+  if(error){if(tabOpen("block"))toolFail("Could not load block list",error);return}
+  blocks=data&&typeof data==="object"?data:{accounts:[],ips:[]};renderBlocks()}
+function renderBlocks(){
+  if(!me)return;
+  const a=blocks.accounts||[],ips=blocks.ips||[];
+  const n=a.length+ips.length,bd=$("#blockbadge");bd.hidden=!n;bd.textContent=n>99?"99+":String(n);
+  $("#blkcnt").textContent=`${a.length} blocked account${a.length===1?"":"s"} · ${ips.length} banned IP${ips.length===1?"":"s"}`;
+  const ah=a.map(u=>`<div class="card2"><div class="hwtop"><span class="badge" style="background:var(--bad);color:#fff;margin:0">🚫 ${forever(u)?"PERMANENT":"TEMPORARY"}</span><span class="due bad">${esc(banEnd(u.blocked_until))}</span></div>
+    <b class="hwt">${esc(u.name)} <span class="badge" style="background:var(--c);color:#07153a;margin-left:.2rem">${esc(u.class)}</span>${badge(u.role,u.id===OWNER_ID)}</b>
+    <div class="sub" style="margin:.2rem 0 0;font-size:.8rem">Reason: ${esc(u.block_reason||"No reason given")}${u.blocked_by?" · Blocked by "+esc(u.blocked_by):""}${u.blocked_at?" · "+time(u.blocked_at):""}</div>
+    <div class="foot"><span class="sub">Login: ${esc(u.id)}</span><button class="ghost" data-unb="${esc(u.id)}">✔ Unblock</button></div></div>`).join("");
+  const ih=ips.map(x=>`<div class="card2"><div class="hwtop"><span class="badge" style="background:var(--bad);color:#fff;margin:0">🌐 IP BANNED</span><span class="due bad">${esc(banEnd(x.banned_until))}</span></div>
+    <b class="hwt" style="font-family:ui-monospace,Consolas,monospace;letter-spacing:.02em">${esc(x.ip)}</b>
+    <div class="sub" style="margin:.2rem 0 0;font-size:.8rem">${esc(x.user_name||"Unknown")}${x.user_id?" ("+esc(x.user_id)+")":""} · Reason: ${esc(x.reason||"No reason given")}${x.banned_by?" · By "+esc(x.banned_by):""}${x.created_at?" · "+time(x.created_at):""}</div>
+    <div class="foot"><span class="sub">Blocks new account sign-ups from this IP</span><button class="ghost bad" data-unbanip="${esc(x.ip)}">✔ Unban IP</button></div></div>`).join("");
+  $("#blocklist").innerHTML=n?`<h3 style="margin:.2rem 0 .1rem">Blocked accounts</h3>${ah||'<div class="empty">No blocked accounts.</div>'}<h3 style="margin:.9rem 0 .1rem">Banned IP addresses</h3>${ih||'<div class="empty">No banned IPs.</div>'}`:'<div class="empty">🎉 Block list is empty. Nobody is blocked.</div>'}
+async function unblockAcc(id){if(!isMod())return;const u=blocks.accounts.find(x=>x.id===id)||U.find(x=>x.id===id);
+  if(!u||u.id===OWNER_ID)return;if(u.role==="Teacher"&&!isOwner())return toast("Only the owner can unblock a teacher.","err");
+  if(!confirm("Unblock "+(u.name||"this account")+"? They will be able to log in again."))return;
+  const {error}=await db.rpc("admin_unblock",{target:id});if(error)return fail("Unblock failed",error);
+  await loadAccounts();renderMembers();renderAdmin();await loadBlockList();toast((u.name||"Account")+" unblocked","ok")}
+async function unbanIp(ip){if(!isMod())return;if(!confirm("Unban IP "+ip+"?"))return;
+  const {error}=await db.rpc("admin_unban_ip",{p_ip:ip});if(error)return fail("Unban failed",error);
+  await loadBlockList();toast("IP unbanned","ok")}
+$("#blkref").onclick=()=>loadBlockList();
+$("#p-block").addEventListener("click",e=>{const b=e.target.closest("[data-unb],[data-unbanip]");if(!b)return;
+  b.dataset.unb?unblockAcc(b.dataset.unb):unbanIp(b.dataset.unbanip)});
+$('.tab[data-t="block"]').addEventListener("click",()=>loadBlockList());
+
 /* debug / admin */
 const banStr=u=>!u.blocked_until?"":forever(u)?"forever":u.blocked_until;
 const lineOf=(u,o={})=>JSON.stringify([u.name,u.class,o.role??u.role,(o.admin??u.is_admin)?1:0,u.salt,u.hash,o.ban??banStr(u)])+",";
@@ -1049,8 +1089,14 @@ $("#ulist").onclick=async e=>{
     const d=prompt(`Block ${u.name}.\nHow many days? Enter 0 to block permanently.`,"7");if(d===null)return;
     const n=Number(d);if(d.trim()===""||!Number.isFinite(n)||n<0)return toast("Enter a number of days (0 = permanent).","err");
     const iso=n===0?"9999-12-31T00:00:00Z":new Date(Date.now()+n*864e5).toISOString();
-    upd({blocked_until:iso},n===0?"Block permanently":`Block for ${n} day(s)`,lineOf(u,{ban:n===0?"forever":iso}))}
-  else if(u=g("data-unb"))upd({blocked_until:null},"Unblock",lineOf(u,{ban:""}))
+    if(!u.db)return helper(n===0?"Block permanently":`Block for ${n} day(s)`,u,lineOf(u,{ban:n===0?"forever":iso}));
+    const why=prompt("Reason for blocking "+u.name+"? (optional, shown to the student)","");if(why===null)return;
+    const {error}=await db.rpc("admin_block",{target:u.id,until_ts:iso,why,ban_ip:true});if(error)return fail("Block failed",error);
+    await loadAccounts();renderAdmin();renderMembers();loadBlockList();toast(n===0?"Blocked permanently":`Blocked for ${n} day(s)`,"ok")}
+  else if(u=g("data-unb")){
+    if(!u.db)return helper("Unblock",u,lineOf(u,{ban:""}));
+    const {error}=await db.rpc("admin_unblock",{target:u.id});if(error)return fail("Unblock failed",error);
+    await loadAccounts();renderAdmin();renderMembers();loadBlockList();toast("Unblocked","ok")}
   else if(u=g("data-tch")){const r=u.role==="Teacher"?"Student":"Teacher";
     if(!u.db)return helper("Make "+r,u,lineOf(u,{role:r}));
     const {error}=await db.rpc("admin_set_role",{target:u.id,new_role:r});if(error)return fail("Update failed",error);
