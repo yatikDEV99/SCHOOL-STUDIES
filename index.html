@@ -425,7 +425,7 @@ body.inmeet #p-meet .btn::after{display:none}
     <button class="tab" data-t="hw">📚 Homework</button>
     <button class="tab" data-t="poll">📊 Polls &amp; Quiz</button>
     <button class="tab" data-t="bot">🤖 YATIK Bot</button>
-    <button class="tab" data-t="meet">🎥 Meetings</button>
+    <button class="tab" data-t="meet">🎥 Online Class</button>
     <button class="tab" data-t="rep" id="reptab" hidden>🚩 Reports <span class="badge" id="repbadge" hidden style="background:var(--bad);color:#fff">0</span></button>
     <button class="tab" data-t="block" id="blocktab" hidden>🚫 Block List <span class="badge" id="blockbadge" hidden style="background:var(--bad);color:#fff">0</span></button>
     <button class="tab" data-t="role" id="roletab" hidden>🛡️ Role Manager</button>
@@ -509,14 +509,19 @@ body.inmeet #p-meet .btn::after{display:none}
       </div>
     </section>
   <section class="pane" id="p-meet">
-      <div class="hd"><h2>🎥 Meetings</h2><span class="sub" style="margin:0;font-size:.75rem">Live class meeting · the teacher speaks, everyone listens · raise your hand to ask</span></div>
+      <div class="hd"><h2>🎥 Online Class</h2><span class="sub" style="margin:0;font-size:.75rem">Live class meeting · the teacher speaks, everyone listens · raise your hand to ask</span></div>
       <div id="mtlobby" class="list">
         <div class="frm" id="mthostbox" hidden>
-          <b>Start a meeting</b>
-          <input id="mttitle" type="text" placeholder="Meeting title, e.g. Maths doubt class" maxlength="80" autocomplete="off">
-          <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap"><select id="mtcls"><option value="6A">6A</option><option value="6B">6B</option><option value="both">Both classes</option></select><button class="btn" id="mtstart">🔴 Start meeting</button></div>
+          <b>Start an online class</b>
+          <input id="mttitle" type="text" placeholder="Class title, e.g. Maths doubt class" maxlength="80" autocomplete="off">
+          <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap"><select id="mtcls"><option value="6A">6A</option><option value="6B">6B</option><option value="both">Both classes</option></select><button class="btn" id="mtstart">🔴 Start class</button></div>
         </div>
         <div id="mtlist"></div>
+        <div class="frm" id="ocsform" hidden><b>📅 Schedule a class</b>
+          <input id="ocstitle" type="text" placeholder="Class title" maxlength="80">
+          <div style="display:flex;gap:.5rem;flex-wrap:wrap"><select id="ocscls"><option value="6A">6A</option><option value="6B">6B</option><option value="both">Both classes</option></select><input id="ocswhen" type="datetime-local"><button class="btn" id="ocsadd">Schedule</button></div></div>
+        <div id="ocsched" style="display:grid;gap:.6rem"></div>
+        <div id="ocrepwrap" hidden><h3>📋 Attendance</h3><div id="ocreps" style="display:grid;gap:.5rem"></div></div>
       </div>
       <div id="mtroom" hidden>
         <h3 id="mttitle2" style="margin:0 0 .6rem"></h3>
@@ -525,8 +530,9 @@ body.inmeet #p-meet .btn::after{display:none}
             <div class="mtstage" id="mtstage"></div>
             <div class="mtbar" id="mtbar"></div>
             <div id="mtpeople" class="frm" hidden></div>
+            <div id="ocroster" class="frm" style="margin-top:.6rem"></div>
           </div>
-          <aside class="mtchat glass"><div class="hd" style="padding:.6rem .9rem"><b>Meeting chat</b></div><div class="list" id="mtchatlist"></div>
+          <aside class="mtchat glass"><div class="hd" style="padding:.6rem .9rem"><b>Class chat</b></div><div class="list" id="mtchatlist"></div>
             <div class="composer"><input id="mtchatin" type="text" placeholder="Type a message…" maxlength="500" autocomplete="off"><button class="btn" id="mtchatsend">Send</button></div></aside>
         </div>
         <div id="mtaudio" hidden></div>
@@ -588,6 +594,7 @@ body.inmeet #p-meet .btn::after{display:none}
   <div class="add"><input id="yu" type="text" placeholder="Paste a YouTube link to add" autocomplete="off"><button class="btn" id="ya">Add</button></div>
   <p class="sub" style="margin:.5rem 0 0;font-size:.7rem">Streams from YouTube. Music keeps playing while you chat. <a href="https://www.youtube.com/results?search_query=phonk" target="_blank" rel="noopener" style="color:var(--c)">Find more phonk</a></p>
 </div>
+<div class="modal" id="ocafk" style="z-index:40"><div class="box glass" style="text-align:center"><h2>👀 Are you there?</h2><p style="margin:.8rem 0">Press anywhere within <b id="ocleft">60</b> seconds.</p></div></div>
 <div id="toasts"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -1440,7 +1447,7 @@ async function mtLoad(){
   const {data,error}=await db.from("meetings").select("*").eq("status","live").order("created_at",{ascending:false});
   if(error){$("#mtlist").innerHTML='<div class="empty">Meetings are not set up yet.<br><span class="sub">The owner needs to run meetings.sql in Supabase. ('+esc(error.message||"error")+')</span></div>';return}
   mtList=data||[];
-  $("#mtlist").innerHTML=mtList.length?mtList.map(m=>`<div class="card2"><div class="hwtop"><b class="hwt">🔴 ${esc(m.title)}</b><span class="badge" style="background:var(--c);color:#07153a">${m.class==="both"?"6A + 6B":esc(m.class)}</span></div><div class="sub" style="margin:.2rem 0 .5rem">Hosted by ${esc(m.host_name)} · started ${time(m.created_at)}</div><div class="foot"><button class="btn" data-mtjoin="${m.id}">${mtCur&&mtCur.id===m.id?"Back to meeting":"Join meeting"}</button>${isOwner()||(isMod()&&m.host_id===me.id)?`<button class="ghost bad" data-mtend="${m.id}">End</button>`:""}</div></div>`).join(""):'<div class="empty">No live meeting right now.</div>'}
+  $("#mtlist").innerHTML=mtList.length?mtList.map(m=>`<div class="card2"><div class="hwtop"><b class="hwt">🔴 ${esc(m.title)}</b><span class="badge" style="background:var(--c);color:#07153a">${m.class==="both"?"6A + 6B":esc(m.class)}</span></div><div class="sub" style="margin:.2rem 0 .5rem">Hosted by ${esc(m.host_name)} · started ${time(m.created_at)}</div><div class="foot"><button class="btn" data-mtjoin="${m.id}">${mtCur&&mtCur.id===m.id?"Back to class":"Join class"}</button>${isOwner()||(isMod()&&m.host_id===me.id)?`<button class="ghost bad" data-mtend="${m.id}">End</button>`:""}</div></div>`).join(""):'<div class="empty">No live class right now.</div>'}
 $("#mtstart").onclick=async()=>{
   const title=$("#mttitle").value.trim();if(title.length<3)return toast("Give the meeting a title.","err");
   $("#mtstart").disabled=true;
@@ -1472,7 +1479,7 @@ function mtControls(){
     b.push(`<button class="ghost${lp.isScreenShareEnabled?" on":""}" data-mtc="screen">${lp.isScreenShareEnabled?"⏹ Stop sharing":"🖥 Share screen"}</button>`)}
   else if(!can){const up=mtHands.some(h=>h.user_id===me.id);b.push(`<button class="btn" data-mtc="hand">${up?"✋ Lower hand":"✋ Raise hand"}</button>`)}
   b.push(`<button class="ghost" data-mtc="leave">Leave</button>`);
-  if(mtIsHost)b.push(`<button class="ghost bad" data-mtc="end">End meeting</button>`);
+  if(mtIsHost)b.push(`<button class="ghost bad" data-mtc="end">End class</button>`);
   const h=b.join(""),bar=$("#mtbar");if(bar._h!==h||!bar.children.length){bar._h=h;bar.innerHTML=h}}
 function mtPeople(){
   const box=$("#mtpeople");if(!mtIsHost||!mtRoom){box.hidden=true;return}box.hidden=false;
@@ -1564,7 +1571,7 @@ document.addEventListener("click",async e=>{
       if(k==="mic"){b.textContent="…";await lp.setMicrophoneEnabled(!lp.isMicrophoneEnabled)}
       else if(k==="cam"){b.textContent="…";await lp.setCameraEnabled(!lp.isCameraEnabled)}
       else if(k==="screen"){b.textContent="…";await lp.setScreenShareEnabled(!lp.isScreenShareEnabled)}
-      else if(k==="hand"){const up=mtHands.some(h=>h.user_id===me.id);toast("Raise hand v2: click mila","ok");
+      else if(k==="hand"){const up=mtHands.some(h=>h.user_id===me.id);
         if(up)mtHands=mtHands.filter(h=>h.user_id!==me.id);else mtHands.push({user_id:me.id,user_name:me.name,raised_at:new Date().toISOString()});
         mtControls();
         db.rpc("raise_hand",{p_id:mtCur.id,p_up:!up}).then(({error})=>{if(error)fail("Could not raise hand",error);else toast(up?"Hand lowered":"✋ Hand raised","ok");mtLoadHands()});return}
@@ -1579,6 +1586,89 @@ $("#mtchatsend").onclick=mtSend;$("#mtchatin").onkeydown=e=>{if(e.key==="Enter")
 $('.tab[data-t="meet"]').addEventListener("click",()=>{if(!mtRoom)mtLoad()});
 setInterval(()=>{if(me&&tabOpen("meet")&&!mtRoom)mtLoad()},10000);
 window.addEventListener("beforeunload",()=>{try{mtRoom&&mtRoom.disconnect()}catch(_){}});
+</script>
+<script>
+/* ===== Online Class extras: schedule, roster, kick, chat mute, attendance, AFK ===== */
+(()=>{
+const IDLE=3*60e3,GAP=10*60e3,MAXHR=6,WAIT=60;
+let st={},timer=null,afkT=null,lastAct=Date.now(),checks=[];
+const rpc=async(n,a)=>{const r=await db.rpc(n,a);if(r.error)console.error(n,r.error);return r};
+const mid=()=>String(mtCur.id);
+
+async function ping(){
+  if(!mtRoom||!mtCur)return;const id=mid();
+  const {data}=await rpc("oc_ping",{p_meeting:id});
+  if(!data||!mtCur||mid()!==id)return;
+  if(data.kicked){toast("You were removed from this class.","err");return mtLeave()}
+  if(st.muted!==data.muted){const i=$("#mtchatin");i.disabled=$("#mtchatsend").disabled=data.muted;i.placeholder=data.muted?"🔇 Your class chat is muted":"Type a message…"}
+  st=data;roster();
+  if(!mtIsHost)idle();
+}
+function roster(){
+  const box=$("#ocroster");if(!mtRoom){box.innerHTML="";return}
+  const ps=[mtRoom.localParticipant,...mtRoom.remoteParticipants.values()];
+  const flags=st.flags||{},al=st.alerts||[];
+  let h=`<b>👥 In this class (${ps.length})</b>`+ps.map(p=>{const id=p.identity,f=flags[id]||{},u=U.find(x=>x.id===id),ctl=mtIsHost&&id!==me.id&&id!==OWNER_ID&&!(u&&u.role==="Teacher");
+    return`<div class="mem"><div class="av">${esc((p.name||id)[0].toUpperCase())}</div><div style="flex:1"><b>${esc(p.name||id)}</b>${f.muted?" 🔇":""}</div>${ctl?`<button class="ghost" data-ocmute="${esc(id)}" data-v="${f.muted?0:1}">${f.muted?"Unmute chat":"Mute chat"}</button><button class="ghost bad" data-ockick="${esc(id)}">Kick</button>`:""}</div>`}).join("");
+  if(mtIsHost){
+    const out=Object.entries(flags).filter(([,f])=>f.kicked);
+    h+=out.map(([id])=>`<div class="mem"><div style="flex:1">Removed: ${esc(U.find(x=>x.id===id)?.name||id)}</div><button class="ghost" data-ocback="${esc(id)}">Allow back</button></div>`).join("");
+    h+=al.map(a=>`<div class="mem"><div style="flex:1">😴 <b>${esc(a.name)}</b> did not respond (${time(a.at)})</div><button class="btn" data-ocafk="${a.id}" data-v="1">Mark AFK</button><button class="ghost" data-ocafk="${a.id}" data-v="0">Ignore</button></div>`).join("")}
+  if(box._h!==h){box._h=h;box.innerHTML=h}
+}
+/* AFK check: only after no activity, at most 6 per hour */
+["pointerdown","pointermove","keydown","touchstart","wheel"].forEach(e=>addEventListener(e,()=>{lastAct=Date.now();if(afkT)closeAfk()},{passive:true,capture:true}));
+function closeAfk(){clearInterval(afkT);afkT=null;$("#ocafk").classList.remove("on")}
+function idle(){
+  const now=Date.now();checks=checks.filter(t=>now-t<36e5);
+  if(afkT||now-lastAct<IDLE||checks.length>=MAXHR||(checks.length&&now-checks[checks.length-1]<GAP))return;
+  checks.push(now);const end=now+WAIT*1000,id=mid();
+  $("#ocleft").textContent=WAIT;$("#ocafk").classList.add("on");
+  afkT=setInterval(()=>{const l=Math.ceil((end-Date.now())/1000);$("#ocleft").textContent=Math.max(0,l);
+    if(l<=0){closeAfk();rpc("oc_afk",{p_meeting:id});toast("No response. Your teacher has been told.","err")}},500);
+}
+const stop=()=>{clearInterval(timer);timer=null;closeAfk();st={};const i=$("#mtchatin");i.disabled=$("#mtchatsend").disabled=false;i.placeholder="Type a message…";const b=$("#ocroster");b.innerHTML="";b._h=""};
+
+const join0=mtJoin,clean0=mtCleanup,load0=mtLoad;
+mtJoin=async id=>{
+  if(!mtRoom){const {data}=await rpc("oc_state",{p_meeting:String(id)});if(data&&data.kicked)return toast("The teacher removed you from this class.","err")}
+  await join0(id);
+  if(mtRoom&&mtCur&&!timer){lastAct=Date.now();timer=setInterval(ping,8000);ping();mtRoom.on(LivekitClient.RoomEvent.ParticipantConnected,roster).on(LivekitClient.RoomEvent.ParticipantDisconnected,roster)}};
+mtCleanup=()=>{stop();clean0()};
+mtLoad=async()=>{await load0();schedule();reports()};
+
+async function schedule(){
+  $("#ocsform").hidden=!isMod();
+  const {data,error}=await rpc("oc_schedule_list");
+  if(error){$("#ocsched").innerHTML='<div class="sub">Run online-class.sql in Supabase to enable scheduling.</div>';return}
+  $("#ocsched").innerHTML=(data||[]).map(x=>`<div class="card2"><b class="hwt">📅 ${esc(x.title)}</b><div class="sub" style="margin:.2rem 0">${x.class==="both"?"6A + 6B":esc(x.class)} · ${time(x.starts_at)} · ${esc(x.host_name)}</div>${isMod()?`<div class="foot"><button class="btn" data-ocstart="${x.id}" data-t="${esc(x.title)}" data-c="${esc(x.class)}">Start now</button><button class="ghost bad" data-ocdel="${x.id}">Cancel</button></div>`:""}</div>`).join("")}
+async function reports(){
+  $("#ocrepwrap").hidden=!isMod();if(!isMod())return;
+  const {data}=await rpc("oc_classes");if(!data)return;
+  const box=$("#ocreps"),h=data.map(m=>`<button class="ghost" data-ocrep="${esc(m.id)}">${esc(m.title)} · ${time(m.created_at)}</button><div data-ocbox="${esc(m.id)}"></div>`).join("")||'<div class="sub">No finished classes yet.</div>';
+  if(box._h!==h){box._h=h;box.innerHTML=h}}
+$("#ocsadd").onclick=async()=>{
+  const title=$("#ocstitle").value.trim(),when=new Date($("#ocswhen").value);
+  if(title.length<3||!(when>new Date()))return toast("Enter a title and a future time.","err");
+  const {error}=await rpc("oc_schedule_add",{p_title:title,p_class:$("#ocscls").value,p_at:when.toISOString()});
+  if(error)return fail("Could not schedule",error);
+  $("#ocstitle").value="";toast("Class scheduled","ok");schedule()};
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("[data-ocmute],[data-ockick],[data-ocback],[data-ocafk],[data-ocstart],[data-ocdel],[data-ocrep]");if(!b)return;
+  const d=b.dataset;let r={};
+  if(d.ocmute)r=await rpc("oc_flag",{p_meeting:mid(),p_user:d.ocmute,p_muted:d.v==="1",p_kicked:null});
+  else if(d.ockick){if(!confirm("Remove this student from the class?"))return;r=await rpc("oc_flag",{p_meeting:mid(),p_user:d.ockick,p_muted:null,p_kicked:true})}
+  else if(d.ocback)r=await rpc("oc_flag",{p_meeting:mid(),p_user:d.ocback,p_muted:null,p_kicked:false});
+  else if(d.ocafk)r=await rpc("oc_afk_decide",{p_id:Number(d.ocafk),p_ok:d.v==="1"});
+  else if(d.ocdel){if(!confirm("Cancel this scheduled class?"))return;r=await rpc("oc_schedule_del",{p_id:Number(d.ocdel)});schedule()}
+  else if(d.ocstart){b.disabled=true;r=await rpc("create_meeting",{p_title:d.t,p_class:d.c});b.disabled=false;
+    if(!r.error){await rpc("oc_schedule_del",{p_id:Number(d.ocstart)});await mtLoad();return mtJoin(r.data)}}
+  else if(d.ocrep){const x=$(`[data-ocbox="${CSS.escape(d.ocrep)}"]`);if(x.innerHTML){x.innerHTML="";return}
+    r=await rpc("oc_report",{p_meeting:d.ocrep});
+    if(!r.error)x.innerHTML=(r.data||[]).map(a=>`<div class="res"><span>${esc(a.name)}${a.afk?" · 😴 AFK ×"+a.afk:""}</span><span>${Math.round(a.seconds/60)} / ${Math.round(a.total/60)} min</span></div>`).join("")||'<div class="sub">No attendance recorded.</div>'}
+  if(r.error)return fail("Action failed",r.error);
+  if(mtRoom)ping()});
+})();
 </script>
 </body>
 </html>
