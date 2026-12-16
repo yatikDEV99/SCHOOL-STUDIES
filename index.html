@@ -1483,7 +1483,8 @@ function mtPeople(){
   h+=mtHands.length?`<div class="sub" style="margin:.6rem 0 .3rem">✋ Raised hands (${mtHands.length})</div>`+mtHands.map(x=>`<div class="mem"><div class="av">✋</div><div style="flex:1"><b>${esc(x.user_name)}</b></div>${here.has(x.user_id)?`<button class="btn" data-mtgrant="${esc(x.user_id)}">Let speak</button>`:'<span class="sub">left</span>'}<button class="ghost" data-mtlower="${esc(x.user_id)}">✕</button></div>`).join(""):'<div class="sub" style="margin-top:.4rem">No raised hands.</div>';
   box.innerHTML=h}
 async function mtLoadHands(){if(!mtCur)return;
-  const {data}=await db.from("meeting_hands").select("user_id,user_name,raised_at").eq("meeting_id",mtCur.id).order("raised_at");
+  const {data,error}=await db.from("meeting_hands").select("user_id,user_name,raised_at").eq("meeting_id",mtCur.id).order("raised_at");
+  if(error)return fail("Could not load raised hands",error);
   mtHands=data||[];mtPeople();mtControls()}
 function mtAddChat(m){if(mtChatIds.has(m.id))return;mtChatIds.add(m.id);
   const L=$("#mtchatlist"),near=L.scrollHeight-L.scrollTop-L.clientHeight<120;
@@ -1528,7 +1529,7 @@ async function mtJoin(id){
     const {data:ch}=await db.from("meeting_chat").select("*").eq("meeting_id",id).order("id",{ascending:false}).limit(100);
     (ch||[]).reverse().forEach(mtAddChat)});
   await step("raised hands",async()=>{await mtLoadHands();mtControls();mtPeople()});
-  mtPoll=setInterval(()=>{mtLoadHands().catch(()=>{})},15000);
+  mtPoll=setInterval(()=>{mtLoadHands().catch(()=>{})},4000);
   await step("remote video",async()=>{room.remoteParticipants.forEach(p=>p.trackPublications.forEach(pub=>{if(pub.isSubscribed&&pub.track)mtAttach(pub.track,pub,p,false)}))});
   if(mtIsHost){
     await step("camera",async()=>{await room.localParticipant.setCameraEnabled(true)});
@@ -1566,7 +1567,7 @@ document.addEventListener("click",async e=>{
       else if(k==="hand"){const up=mtHands.some(h=>h.user_id===me.id);
         if(up)mtHands=mtHands.filter(h=>h.user_id!==me.id);else mtHands.push({user_id:me.id,user_name:me.name,raised_at:new Date().toISOString()});
         mtControls();
-        db.rpc("raise_hand",{p_id:mtCur.id,p_up:!up}).then(({error})=>{if(error){fail("Could not raise hand",error);mtLoadHands()}});return}
+        db.rpc("raise_hand",{p_id:mtCur.id,p_up:!up}).then(({error})=>{if(error)fail("Could not raise hand",error);else toast(up?"Hand lowered":"✋ Hand raised","ok");mtLoadHands()});return}
       else if(k==="leave")return mtLeave();
       else if(k==="end"){if(!confirm("End this meeting for everyone?"))return;
         const {error}=await db.rpc("end_meeting",{p_id:mtCur.id});if(error)return fail("Could not end meeting",error);return mtLeave()}
