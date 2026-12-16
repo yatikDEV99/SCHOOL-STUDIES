@@ -42,6 +42,14 @@ button{cursor:pointer;border:0}
 .badge.Student{background:linear-gradient(90deg,#35e0ff,#7c6bff);color:#07153a}
 .badge.adm{background:var(--ok);color:#032b1b}
 .badge.Owner{background:linear-gradient(90deg,#ffd45e,#ff9a3c);color:#3a2100;box-shadow:0 0 10px rgba(255,190,70,.55)}
+.badge.Visitor{background:rgba(255,204,128,.14);color:#5c3a00}
+.chip{display:inline-flex;gap:.35rem;align-items:center;padding:.18rem .55rem;border-radius:99px;border:1px solid var(--line);background:rgba(124,107,255,.14);font-size:.72rem;color:var(--tx);margin:.1rem .25rem .1rem 0;cursor:pointer;transition:.2s}
+.chip:hover{border-color:var(--a);background:rgba(255,95,168,.16)}
+.chip.on{border-color:var(--a);background:rgba(255,95,168,.22);color:#fff}
+.chip.Visitor{background:rgba(255,204,128,.14)}
+.perm{margin:.25rem 0 0;font-size:.78rem;color:var(--mut)}
+.perm label{display:flex;gap:.45rem;align-items:center;font-weight:600}
+.perm input{width:18px;height:18px;accent-color:var(--b)}
 /* personal chat */
 .dmwrap{flex:1;min-height:0;display:grid;grid-template-columns:250px 1fr}
 .dmside{border-right:1px solid var(--line);overflow:auto;padding:.6rem;display:flex;flex-direction:column;gap:.3rem;min-height:0}
@@ -286,6 +294,13 @@ aside .logo,.me .dev,.me .who{display:none}
       <span class="lbl">Confirm password</span>
       <input id="pw2" type="password" maxlength="72" placeholder="Type the password again" autocomplete="new-password">
     </div>
+    <div id="visbox" class="card" style="padding:1rem 1.2rem;background:rgba(255,204,128,.12);border-color:rgba(255,204,128,.5);text-align:left">
+      <div class="lbl" style="font-weight:700;color:#fff">ARE YOU A VISITOR??</div>
+      <label style="display:flex;align-items:center;gap:.5rem;margin:.35rem 0 0;font-size:.9rem;font-weight:600">
+        <input id="visitor" type="checkbox"> I am a visitor — I will only use YATIK Bot and vote on polls/quizzes. I cannot chat, share files, or send personal messages. My votes do not count for students.
+      </label>
+      <p class="sub" style="margin-top:.5rem;font-size:.78rem">Visitors get a separate member list, no chat, no files, no personal messages.</p>
+    </div>
     <p class="hint" id="hint" role="alert"></p>
     <button class="btn" id="go" style="width:100%">Log in</button>
     <p class="dev" style="margin-top:1.2rem">Crafted by <b>YATIK</b></p>
@@ -314,6 +329,7 @@ aside .logo,.me .dev,.me .who{display:none}
     <button class="tab" data-t="bot">🤖 YATIK Bot</button>
     <button class="tab" data-t="rep" id="reptab" hidden>🚩 Reports <span class="badge" id="repbadge" hidden style="background:var(--bad);color:#fff">0</span></button>
     <button class="tab" data-t="block" id="blocktab" hidden>🚫 Block List <span class="badge" id="blockbadge" hidden style="background:var(--bad);color:#fff">0</span></button>
+    <button class="tab" data-t="role" id="roletab" hidden>🛡️ Role Manager</button>
     <div class="me">
       <div class="who" id="who"></div>
       <div class="row">
@@ -345,6 +361,10 @@ aside .logo,.me .dev,.me .who{display:none}
       <div class="hd"><h2>Members</h2><span class="sub" style="margin:0" id="mcnt"></span></div>
       <div id="pendbox"></div>
       <div class="list" id="mlist"></div>
+      <div style="display:flex;gap:.6rem;align-items:center;margin-top:.6rem">
+        <h2 style="margin:0">🕶️ Visitors</h2><span class="sub" style="margin:0" id="vcnt">0 visitors</span>
+      </div>
+      <div class="list" id="vlist"></div>
     </section>
     <section class="pane" id="p-dm">
       <div class="hd"><h2>✉️ Personal Chat</h2><span class="sub" style="margin:0;font-size:.75rem;text-align:right" id="dmcnt">Teachers and the owner can view personal chats.</span></div>
@@ -396,6 +416,24 @@ aside .logo,.me .dev,.me .who{display:none}
     <section class="pane" id="p-block">
       <div class="hd"><h2>🚫 Block List</h2><div style="display:flex;gap:.6rem;align-items:center"><button class="ghost" id="blkref">↻ Refresh</button><span class="sub" style="margin:0" id="blkcnt"></span></div></div>
       <div class="panel" id="blocklist"></div>
+    </section>
+    <section class="pane" id="p-role">
+      <div class="hd"><h2>🛡️ Role Manager</h2><span class="sub" style="margin:0" id="rcount">Owner only</span></div>
+      <div class="panel">
+        <div class="frm">
+          <h3>Create a new role</h3>
+          <div class="r2"><input id="rolename" type="text" placeholder="e.g. Monitor, Prefect, Librarian" maxlength="24" autocomplete="off"><select id="roleadd"></select></div>
+          <div class="perm" id="roleperms"></div>
+          <div class="r2"><button class="btn" id="rolesave">Save role</button><button class="ghost" id="rolecancel">Cancel</button></div>
+        </div>
+        <h3 style="margin:1.1rem 0 .4rem">Roles</h3>
+        <div id="rolelist"></div>
+        <h3 style="margin:1.1rem 0 .4rem">Members — tap a role chip to give it</h3>
+        <div style="display:flex;gap:.5rem;align-items:center"><input id="roleuserq" type="text" placeholder="Search members…" autocomplete="off"><button class="ghost" id="roleref">↻</button></div>
+        <div id="roleusers"></div>
+        <h3 style="margin:1.1rem 0 .4rem">Role audit log (last 30)</h3>
+        <div id="roleaudit"></div>
+      </div>
     </section>
   <section class="pane" id="p-bot">
       <div class="hd"><h2>🤖 YATIK Bot</h2><span class="sub" style="margin:0;font-size:.75rem">AI helper · can see homework, polls, files, chat &amp; members · chats may be reviewed by teachers</span></div>
@@ -470,7 +508,11 @@ const kind=t=>(t||"").startsWith("image/")?"img":(t||"").startsWith("video/")?"v
 const badge=(r,a)=>a?'<span class="badge Student">Student</span><span class="badge Owner">👑 Owner</span><span class="badge adm">Admin</span>':`<span class="badge ${esc(r)}">${esc(r)}</span>`;
 const isOwner=()=>!!me&&me.id===OWNER_ID;
 const isAdmin=()=>isOwner()&&adminOn;
-const isMod=()=>!!me&&(isOwner()||me.role==="Teacher");
+let myPerms=[];
+const loadPerms=async()=>{if(!me)return;const {data,error}=await db.rpc("my_perms");if(error)return fail("Could not load permissions",error);myPerms=Array.isArray(data)?data:[];};
+const isVisitor=()=>!!me&&me.role==="Visitor";
+const can=p=>myPerms.includes(p);
+const isMod=()=>isOwner()||myPerms.includes("moderate");
 
 /* theme */
 const th=ls.get("theme")||"dark";document.documentElement.dataset.theme=th;
@@ -533,12 +575,13 @@ const forever=u=>new Date(u.blocked_until).getFullYear()>=9000;
 const banVal=s=>!s?null:s==="forever"?"9999-12-31T00:00:00Z":(isNaN(new Date(s))?null:new Date(s).toISOString());
 /* accounts from the Supabase "accounts" table (only the owner is an admin) */
 const emailOf=k=>k.replace(/ /g,".").replace("|","_").replace(/'/g,"+")+"@studyspace.app";
-const toU=r=>({auth_id:r.auth_id,id:r.id,slug:r.id.replace(/[^a-z0-9]+/g,"-"),name:r.name,class:r.class,role:r.role,is_admin:r.id===OWNER_ID,blocked_until:r.blocked_until,muted_until:r.muted_until,bot_muted_until:r.bot_muted_until,approved:true,db:true});
+const toU=r=>({id:r.id,slug:r.id.replace(/[^a-z0-9]+/g,"-"),name:r.name,class:r.class,role:r.role,is_admin:r.id===OWNER_ID,blocked_until:r.blocked_until,muted_until:r.muted_until,bot_muted_until:r.bot_muted_until,approved:true,db:true});
 /* accounts from the ROSTER above (can be admins) */
 const ROSTER_U=ROSTER.map(r=>({id:keyOf(r[0],r[1]),slug:keyOf(r[0],r[1]).replace(/[^a-z0-9]+/g,"-"),name:r[0],class:r[1],role:r[2],is_admin:!!r[3],salt:r[4],hash:r[5],blocked_until:banVal(r[6]),approved:true}));
 let U=[...ROSTER_U];
 async function loadAccounts(){
-  const {data,error}=await db.from("accounts").select("*");
+  /* accounts table directly readable nahi hai — safe directory RPC se aata hai (no auth_id / block_reason) */
+  const {data,error}=await db.rpc("directory");
   if(error){fail("Could not load accounts",error);return false}
   U=[...ROSTER_U,...data.filter(r=>!ROSTER_U.some(x=>x.id===r.id)).map(toU)];users=U;return true}
 const enc=new TextEncoder();
@@ -548,10 +591,10 @@ async function hashPw(pw,salt){const k=await crypto.subtle.importKey("raw",enc.e
   return b64(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt,iterations:150000},k,256))}
 
 /* login */
-$$(".seg button").forEach(b=>b.onclick=()=>{mode=b.dataset.m;$$(".seg button").forEach(x=>x.classList.toggle("on",x===b));
+$$("#login .seg button").forEach(b=>b.onclick=()=>{mode=b.dataset.m;$$("#login .seg button").forEach(x=>x.classList.toggle("on",x===b));
   $("#up-only").hidden=mode!=="up";$("#go").textContent=mode==="up"?"Create account":"Log in";
   $("#pw").autocomplete=mode==="up"?"new-password":"current-password";$("#hint").textContent=""});
-$$(".seg button[data-m]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.m==="up")ipCheck()}));
+$$("#login .seg button[data-m]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.m==="up")ipCheck()}));
 $$(".cbtn").forEach(b=>b.onclick=()=>{cls=b.dataset.c;$$(".cbtn").forEach(x=>x.classList.toggle("on",x===b))});
 async function banCheck(k,err){
   if(!/banned/i.test(err?.message||""))return false;
@@ -560,7 +603,7 @@ function showAccBan(b){
   const f=b.blocked_until&&new Date(b.blocked_until).getFullYear()>=9000;
   showWait(f?"🚫 Banned permanently":"⏳ Temporarily banned",null,
     (f?"Ban type: PERMANENT":"Ban type: LIMITED"+(b.blocked_until?"\nEnds: "+new Date(b.blocked_until).toLocaleString([],{dateStyle:"full",timeStyle:"short"}):""))
-    +"\nReason: "+(b.block_reason||"No reason given")+(b.blocked_by?"\nBlocked by: "+b.blocked_by:""));
+    +"\n\nContact your teacher if you think this is a mistake.");
   if(b.blocked_until&&!f){const pc=$("#pcount"),tick=()=>{const l=new Date(b.blocked_until)-new Date();if(l<=0){clearInterval(cd);location.reload();return}pc.textContent="Time left: "+fmtLeft(l)};tick();cd=setInterval(tick,1000)}}
 function showIpBan(b){
   const f=b.banned_until&&new Date(b.banned_until).getFullYear()>=9000;
@@ -568,8 +611,11 @@ function showIpBan(b){
     (f?"Ban type: PERMANENT":"Ban type: LIMITED"+(b.banned_until?"\nEnds: "+new Date(b.banned_until).toLocaleString([],{dateStyle:"full",timeStyle:"short"}):""))
     +"\nReason: "+(b.reason||"No reason given")+"\n\nYou cannot create a new account from this network.");
   if(b.banned_until&&!f){const pc=$("#pcount"),tick=()=>{const l=new Date(b.banned_until)-new Date();if(l<=0){clearInterval(cd);location.reload();return}pc.textContent="Time left: "+fmtLeft(l)};tick();cd=setInterval(tick,1000)}}
-/* Is SQL batch me alag IP-check RPC nahi hai. IP ban sign-up ke waqt server error (IP_BANNED) se pakda jata hai. */
-async function ipCheck(){return false}
+/* Sign-up se pehle server se check hota hai ki is network ka IP banned hai ya nahi */
+async function ipCheck(){
+  const {data,error}=await db.rpc("check_my_ip");
+  if(error||!data||!data[0])return false;
+  showIpBan(data[0]);return true}
 $("#go").onclick=async()=>{
   const n=fixName($("#nm").value),pw=$("#pw").value,h=$("#hint");h.textContent="";
   if(!CLASSES.includes(cls)){h.textContent="Choose class 6A or 6B.";return}
@@ -590,7 +636,7 @@ $("#go").onclick=async()=>{
         if(r.error)throw r.error;
         if(!r.data.session)throw new Error('Sign-up is not finished: turn OFF "Confirm email" in Supabase.');
       }
-      const g=await db.rpc("register");if(g.error){await db.auth.signOut();throw g.error}}
+      const g=await db.rpc("register",{p_visitor:$("#visitor").checked});if(g.error){await db.auth.signOut();throw g.error}}
     else{
       const r=await db.auth.signInWithPassword(creds);
       if(r.error){if(await banCheck(k,r.error))return;
@@ -616,17 +662,27 @@ async function enter(){
     showWait(f?"🚫 Banned permanently":"⏳ Temporarily banned",me,f?"An admin has banned your account permanently, so you can no longer use StudySpace. Contact your teacher if you think this is a mistake.":"An admin has temporarily banned your account. You can use StudySpace again on "+new Date(me.blocked_until).toLocaleString([],{dateStyle:"full",timeStyle:"short"})+".");
     if(!f){const pc=$("#pcount"),tick=()=>{const l=new Date(me.blocked_until)-new Date();if(l<=0){clearInterval(cd);enter();return}pc.textContent="Time left: "+fmtLeft(l)};tick();cd=setInterval(tick,1000)}
     return}
-  clearInterval(cd);$("#pending").style.display="none";start()}
+  clearInterval(cd);$("#pending").style.display="none";await loadPerms();db.rpc("touch_ip").then(()=>{},()=>{});start()}
 async function boot(){const {data}=await db.auth.getSession();if(!data.session)return;
-  await loadAccounts();const u=U.find(x=>x.auth_id===data.session.user.id);if(u){ls.set("user",u.id);enter()}}
+  const {data:raw}=await db.rpc("me");const m=Array.isArray(raw)?raw[0]:raw;if(!m||!m.id)return;
+  if(m.blocked_until&&new Date(m.blocked_until)>new Date()){showAccBan({blocked_until:m.blocked_until});return}
+  await loadAccounts();const u=U.find(x=>x.id===m.id);if(u){ls.set("user",u.id);enter()}}
 function paintWho(){$("#who").innerHTML=`<b>${esc(me.name)}</b> ${badge(me.role,me.is_admin)}<span class="badge" style="background:var(--c);color:#07153a">${esc(me.class)}</span>`}
 
 async function start(){
   $("#app").style.display="grid";active=me.class;users=U;paintWho();paintMute();setInterval(paintMute,5000);
   adminOn=isOwner();
   $("#dbg").hidden=!isOwner();
+  /* visitors: sirf poll + bot tabs, koi chat/files/DMs nahi */
+  if(isVisitor()){
+    $$(".tab").forEach(b=>{b.hidden=!(b.dataset.t==="poll"||b.dataset.t==="bot");});
+    $$(".tab,.pane").forEach(x=>x.classList.remove("on"));
+    $("#p-poll").classList.add("on");$('.tab[data-t="poll"]').classList.add("on");
+    $("#mcnt").textContent="Members hidden for visitors";$("#mlist").innerHTML='<div class="empty">Members are hidden for visitors.</div>';
+    initTools();renderVisitors();return
+  }
   $("#clsw").hidden=!isMod();$$("#clsw button").forEach(b=>b.classList.toggle("on",b.dataset.k===active));
-  renderMembers();await loadMsgs();loadDMs();initTools();
+  renderMembers();renderVisitors();await loadMsgs();loadDMs();initTools();
   chan=db.channel("hub")
    .on("postgres_changes",{event:"INSERT",schema:"public",table:"messages"},p=>{if(p.new.class===active&&!msgs.some(m=>m.id===p.new.id)){msgs.push(p.new);render()}})
    .on("postgres_changes",{event:"DELETE",schema:"public",table:"messages"},p=>{msgs=msgs.filter(m=>m.id!==p.old.id);render()})
@@ -634,7 +690,6 @@ async function start(){
    .on("postgres_changes",{event:"DELETE",schema:"public",table:"dms"},p=>{dms=dms.filter(m=>m.id!==p.old.id);renderDM()})
    .on("postgres_changes",{event:"*",schema:"public",table:"homework"},()=>rHW())
    .on("postgres_changes",{event:"*",schema:"public",table:"polls"},()=>rPolls())
-   .on("postgres_changes",{event:"*",schema:"public",table:"poll_votes"},()=>rPolls())
    .on("postgres_changes",{event:"*",schema:"public",table:"reports"},p=>{if(p.eventType==="INSERT"&&isMod())toast("🚩 New report from "+p.new.reporter_name,"err");rRep()})
    .subscribe(s=>{if(s==="CHANNEL_ERROR")toast("Realtime disconnected. Messages may be delayed.","err")});
   /* keep the member list fresh as new students sign up */
@@ -643,8 +698,8 @@ async function start(){
     if(!nu){clearInterval(poll);toast("Your account was removed.","err");setTimeout(logout,1500);return}
     if(isBlocked(nu)){location.reload();return}
     const roleChanged=nu.role!==me.role;me=nu;paintMute();
-    if(roleChanged){loadDMs();initTools();paintWho();$("#clsw").hidden=!isMod();if(!isMod()&&active!==me.class)setClass(me.class);else render()}
-    renderMembers()},30000);
+    if(roleChanged){await loadPerms();loadDMs();initTools();paintWho();$("#clsw").hidden=!isMod();if(!isMod()&&active!==me.class)setClass(me.class);else render()}
+    renderMembers();renderVisitors()},30000);
 }
 
 /* data */
@@ -683,9 +738,12 @@ function render(){
    <div style="display:flex;gap:.4rem"><a class="ghost" href="${u}" download="${esc(m.file_name)}" target="_blank" rel="noopener">⬇ Download</a>${isMod()||m.user_id===me.id?`<button class="ghost bad" data-del="${m.id}">Delete</button>`:""}</div></div>`}).join(""):`<div class="empty">📂 No files shared yet. Use 📎 in chat to upload.</div>`;
 }
 function renderMembers(){
-  const ok=U.filter(u=>!isBlocked(u)&&(u.class===active||u.role==="Teacher"||u.is_admin));
+  const ok=U.filter(u=>!isBlocked(u)&&u.role!=="Visitor"&&(u.class===active||u.role==="Teacher"||u.is_admin));
   $("#mcnt").textContent=ok.length+" members in "+active;$("#pendbox").innerHTML="";
   $("#mlist").innerHTML=ok.length?ok.map(u=>`<div class="mem"><div class="av">${esc(u.name[0].toUpperCase())}</div><div style="flex:1"><b>${esc(u.name)}</b>${badge(u.role,u.is_admin)}<span class="badge" style="background:var(--c);color:#07153a">${esc(u.class)}</span>${isMuted(u)?'<span class="badge" style="background:var(--bad);color:#fff">🔇 Muted</span>':""}${isMod()&&isBotMuted(u)?'<span class="badge" style="background:var(--bad);color:#fff">🤖 AI muted</span>':""}</div>${u.id!==me.id?`<button class="ghost" data-dmto="${u.id}" title="Personal message">✉️</button>`:""}${isMod()&&u.id!==OWNER_ID&&u.id!==me.id&&(isOwner()||u.role==="Student")?`<button class="ghost" data-mute="${u.id}">${isMuted(u)?"🔊 Unmute":"🔇 Mute"}</button><button class="ghost" data-botmute="${u.id}">${isBotMuted(u)?"🤖 Unmute AI":"🤖 Mute AI"}</button><button class="ghost bad" data-kick="${u.id}">Kick</button>`:""}${u.id===me.id?'<span class="dot" title="You"></span>':""}</div>`).join(""):'<div class="empty">No members yet.</div>'}
+function renderVisitors(){
+  const vs=U.filter(u=>!isBlocked(u)&&u.role==="Visitor");
+  $("#vcnt").textContent=vs.length+" visitors";$("#vlist").innerHTML=vs.length?vs.map(u=>`<div class="mem"><div class="av">${esc(u.name[0].toUpperCase())}</div><div style="flex:1"><b>${esc(u.name)}</b><span class="badge Visitor">Visitor</span><span class="badge" style="background:var(--c);color:#07153a">${esc(u.class)}</span></div>${u.id===me.id?'<span class="dot" title="You"></span>':""}</div>`).join(""):'<div class="empty">No visitors yet.</div>'}
 
 /* delete */
 async function delMsg(id){const m=msgs.find(x=>x.id===id);if(!m||!confirm("Delete this "+(m.file_path?"file/":"")+"message?"))return;
@@ -695,7 +753,7 @@ async function delMsg(id){const m=msgs.find(x=>x.id===id);if(!m||!confirm("Delet
 document.addEventListener("click",e=>{const b=e.target.closest("[data-del]");if(b)delMsg(b.dataset.del)});
 
 /* class switch (teachers and owner can view both classes) */
-function setClass(k){active=k;$$("#clsw button").forEach(b=>b.classList.toggle("on",b.dataset.k===k));loadMsgs();renderMembers();renderHW();renderPolls()}
+function setClass(k){active=k;$$("#clsw button").forEach(b=>b.classList.toggle("on",b.dataset.k===k));loadMsgs();renderMembers();renderHW();loadPolls()}
 $("#clsw").onclick=e=>{const b=e.target.closest("[data-k]");if(b&&isMod()&&b.dataset.k!==active)setClass(b.dataset.k)};
 
 /* kick a member (teachers and owner; the owner can never be kicked) */
@@ -703,7 +761,7 @@ async function kick(id){const u=U.find(x=>x.id===id);
   if(!u||id===OWNER_ID||id===me.id||!isMod())return;
   if(!u.db)return toast("This account is fixed in the ROSTER and can't be kicked here.","err");
   if(!confirm("Kick "+u.name+" ("+u.class+")? Their account will be deleted."))return;
-  const {error}=await db.from("accounts").delete().eq("id",id);if(error)return fail("Kick failed",error);
+  const {error}=await db.rpc("admin_delete_account",{target:id});if(error)return fail("Kick failed",error);
   await loadAccounts();renderMembers();if($("#admin").classList.contains("on"))renderAdmin();toast(u.name+" was kicked","ok")}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-kick]");if(b)kick(b.dataset.kick)});
 
@@ -719,7 +777,7 @@ async function mute(id){const u=U.find(x=>x.id===id);
   else{const d=prompt("Mute "+u.name+" for how many minutes?\n(60 = 1 hour, 1440 = 1 day)","30");if(d===null)return;
     const n=Number(d);if(d.trim()===""||!Number.isFinite(n)||n<=0)return toast("Enter a number of minutes greater than 0.","err");
     until=new Date(Date.now()+Math.min(n,525600)*60000).toISOString()}
-  const {error}=await db.from("accounts").update({muted_until:until}).eq("id",id);if(error)return fail("Mute failed",error);
+  const {error}=await db.rpc("mod_set_mute",{target:id,until_ts:until});if(error)return fail("Mute failed",error);
   await loadAccounts();renderMembers();toast(until?u.name+" was muted":u.name+" was unmuted","ok")}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-mute]");if(b)mute(b.dataset.mute)});
 
@@ -747,7 +805,8 @@ $("#fi").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)re
   if(f.size>MAX)return toast(`File too large (${size(f.size)}). Max is 50 MB.`,"err");
   const st=$("#upst");st.innerHTML=`Uploading ${esc(f.name)} (${size(f.size)})… <div id="bar"></div>`;
   let w=5,iv=setInterval(()=>{w=Math.min(90,w+Math.random()*9);const b=$("#bar");if(b)b.style.width=w+"%"},350);
-  try{const path=`${me.auth_id}/${Date.now()}_${f.name.replace(/[^\w.\-]/g,"_")}`;
+  try{const {data:{user:au}}=await db.auth.getUser();if(!au)throw new Error("Not logged in");
+    const path=`${au.id}/${Date.now()}_${f.name.replace(/[^\w.\-]/g,"_")}`;
     const {error}=await db.storage.from(BUCKET).upload(path,f,{contentType:f.type||undefined,upsert:false});if(error)throw error;
     $("#bar").style.width="100%";
     /* if a text was sent while uploading, wait for the cooldown to end */
@@ -776,7 +835,7 @@ async function loadDMs(){
   const {data,error}=await q;if(error)return fail("Could not load personal chats",error);
   dms=data;renderDM()}
 function dmPickHTML(){const q=dmQ.trim().toLowerCase();
-  const ppl=U.filter(u=>u.id!==me.id&&!isBlocked(u)&&(isMod()||u.class===me.class||u.role==="Teacher"||u.is_admin)&&(!q||u.name.toLowerCase().includes(q)));
+  const ppl=U.filter(u=>u.id!==me.id&&!isBlocked(u)&&u.role!=="Visitor"&&(isMod()||u.class===me.class||u.role==="Teacher"||u.is_admin)&&(!q||u.name.toLowerCase().includes(q)));
   return ppl.length?ppl.map(u=>`<button class="dmrow" data-dmnew="${esc(u.id)}"><div class="av" style="width:34px;height:34px;font-size:.85rem">${esc(u.name[0].toUpperCase())}</div><div class="t"><b>${esc(u.name)}</b></div>${badge(u.role,u.is_admin)}<span class="badge" style="background:var(--c);color:#07153a">${esc(u.class)}</span></button>`).join(""):'<div class="sub" style="margin:.5rem">Nobody found.</div>'}
 function renderDM(){
   if(!me)return;
@@ -847,7 +906,7 @@ $('.tab[data-t="dm"]').addEventListener("click",()=>renderDM());
 document.addEventListener("click",e=>{const b=e.target.closest("[data-dmto]");if(b)dmOpenWith(b.dataset.dmto)});
 
 /* ---------- school tools: reports, homework, polls & quizzes ---------- */
-let hw=[],polls=[],votes=[],reps=[],toolErr=false;
+let hw=[],polls=[],results={},board=[],reps=[],toolErr=false;
 const toolFail=(m,e)=>{if(toolErr)return;toolErr=true;fail(m,e)};
 const viewClass=()=>isMod()?active:me.class;
 const deb=(f,ms=350)=>{let t;return(...a)=>{clearTimeout(t);t=setTimeout(()=>f(...a),ms)}};
@@ -914,12 +973,19 @@ $("#hwsave").onclick=hwAdd;$("#hwcancel").onclick=()=>$("#hwform").hidden=true;
 /* polls and quick quizzes */
 const pollClosed=p=>!!p.closed||(!!p.closes_at&&new Date(p.closes_at)<=new Date());
 async function loadPolls(){
-  const [a,b]=await Promise.all([db.from("polls").select("*").order("created_at",{ascending:false}).limit(100),db.from("poll_votes").select("*").limit(5000)]);
-  if(a.error||b.error)return toolFail("Could not load polls",a.error||b.error);const c=await db.rpc("poll_answers");if(c.error)return toolFail("Could not load answers",c.error);
-  polls=a.data;votes=b.data;polls.forEach(p=>p.correct=c.data.find(x=>x.poll_id===String(p.id))?.correct??null);renderPolls()}
+  /* sab kuch server RPC se: results me sirf counts + apna vote; named voters sirf mods ko */
+  const vc=viewClass();
+  const [a,c,d,b]=await Promise.all([
+    db.from("polls").select("*").order("created_at",{ascending:false}).limit(100),
+    db.rpc("poll_answers"),
+    db.rpc("poll_results",{p_cls:vc}),
+    db.rpc("poll_board",{p_cls:vc})]);
+  if(a.error||c.error||d.error||b.error)return toolFail("Could not load polls",a.error||c.error||d.error||b.error);
+  polls=a.data||[];polls.forEach(p=>p.correct=(c.data||[]).find(x=>x.poll_id===String(p.id))?.correct??null);
+  results={};(d.data||[]).forEach(r=>{results[r.poll_id]=r});board=b.data||[];renderPolls()}
 function pollCard(p){
-  const opts=p.options||[],vs=votes.filter(v=>v.poll_id===p.id),mv=vs.find(v=>v.user_id===me.id),closed=pollClosed(p),quiz=p.kind==="quiz",total=vs.length;
-  const counts=opts.map((_,i)=>vs.filter(v=>v.choice===i).length),showRes=!!mv||closed;
+  const opts=p.options||[],res=results[String(p.id)]||{total:0,counts:[],mine:null,voters:[]},mv=res.mine==null?null:{choice:res.mine},vs=res.voters||[],closed=pollClosed(p),quiz=p.kind==="quiz",total=res.total||0;
+  const counts=opts.map((_,i)=>Number((res.counts||[])[i])||0),showRes=!!mv||closed;
   const status=closed?"🔒 Closed":p.closes_at?"⏳ "+fmtLeft(new Date(p.closes_at)-new Date())+" left":"Open";
   const body=!showRes?opts.map((o,i)=>`<button class="opt" data-vote="${p.id}" data-i="${i}">${esc(o)}</button>`).join(""):
     opts.map((o,i)=>{const pct=total?Math.round(counts[i]*100/total):0;let c="";
@@ -932,11 +998,9 @@ function pollCard(p){
     <div class="foot"><span class="sub">By ${esc(p.created_by_name)} · ${total} vote${total===1?"":"s"}</span>${isMod()?`${closed?"":`<button class="ghost" data-pclose="${p.id}">🔒 Close</button>`}<button class="ghost bad" data-pdel="${p.id}" title="Delete">🗑</button>`:""}</div></div>`}
 function renderPolls(){if(!me)return;const vc=viewClass();$("#pcls").textContent="Class "+vc;
   const list=polls.filter(p=>p.class===vc).sort((a,b)=>pollClosed(a)-pollClosed(b)||new Date(b.created_at)-new Date(a.created_at));
-  const qm=new Map(list.filter(p=>p.kind==="quiz"&&p.correct!=null).map(p=>[p.id,p])),sc=new Map();
-  for(const v of votes){const q=qm.get(v.poll_id);if(!q)continue;const s=sc.get(v.user_id)||{n:v.user_name,c:0,t:0};s.t++;if(v.choice===q.correct)s.c++;sc.set(v.user_id,s)}
-  const top=[...sc.values()].sort((a,b)=>b.c-a.c||a.t-b.t).slice(0,5);
-  const board=top.length?`<div class="card2"><b class="hwt">🏆 Quiz leaderboard · Class ${esc(vc)}</b>${top.map((s,i)=>`<div class="res"><span>${["🥇","🥈","🥉","4.","5."][i]} ${esc(s.n)}</span><span>${s.c} / ${s.t} correct</span></div>`).join("")}</div>`:"";
-  $("#plist").innerHTML=(list.length?list.map(pollCard).join(""):'<div class="empty">📊 No polls or quizzes yet.</div>')+board}
+  const top=board.map(s=>({n:s.name,c:s.correct,t:s.total}));
+  const bhtml=top.length?`<div class="card2"><b class="hwt">🏆 Quiz leaderboard · Class ${esc(vc)}</b>${top.map((s,i)=>`<div class="res"><span>${["🥇","🥈","🥉","4.","5."][i]} ${esc(s.n)}</span><span>${s.c} / ${s.t} correct</span></div>`).join("")}</div>`:"";
+  $("#plist").innerHTML=(list.length?list.map(pollCard).join(""):'<div class="empty">📊 No polls or quizzes yet.</div>')+bhtml}
 async function vote(id,i){
   const {error}=await db.rpc("cast_vote",{pid:String(id),pick:i});
   if(error)return fail("Vote failed",error);
@@ -951,15 +1015,15 @@ async function pollAdd(){
     if(error)return fail("Could not post",error);
   }
   ["pq","popts","pcor"].forEach(i=>$("#"+i).value="");$("#pmin").value="0";$("#pform").hidden=true;toast("Posted","ok");loadPolls()}
-async function pollClose(id){if(!isMod())return;const {error}=await db.from("polls").update({closed:true}).eq("id",id);if(error)return fail("Close failed",error);await loadPolls()}
-async function pollDel(id){if(!isMod()||!confirm("Delete this and all its votes?"))return;const {error}=await db.from("polls").delete().eq("id",id);if(error)return fail("Delete failed",error);await loadPolls()}
+async function pollClose(id){if(!isMod())return;const {error}=await db.rpc("mod_close_poll",{pid:String(id)});if(error)return fail("Close failed",error);await loadPolls()}
+async function pollDel(id){if(!isMod()||!confirm("Delete this and all its votes?"))return;const {error}=await db.rpc("mod_delete_poll",{pid:String(id)});if(error)return fail("Delete failed",error);await loadPolls()}
 function openPForm(k){$("#pkind").value=k;$("#pcorw").hidden=k!=="quiz";$("#pftitle").textContent=k==="quiz"?"New quick quiz":"New poll";$("#pclass").value=active;$("#pform").hidden=false}
 $("#pnewp").onclick=()=>openPForm("poll");$("#pnewq").onclick=()=>openPForm("quiz");
 $("#psave").onclick=pollAdd;$("#pcancel").onclick=()=>$("#pform").hidden=true;
 
 function initTools(){const m=isMod();
-  $("#reptab").hidden=!m;$("#blocktab").hidden=!m;$("#hwnew").hidden=!m;$("#pnewp").hidden=!m;$("#pnewq").hidden=!m;
-  loadHW();loadPolls();loadReports()}
+  $("#reptab").hidden=!m;$("#blocktab").hidden=!m;$("#roletab").hidden=!isOwner();$("#hwnew").hidden=!can("homework_post");$("#pnewp").hidden=!can("poll_manage");$("#pnewq").hidden=!can("poll_manage");
+  loadHW();loadPolls();loadReports();if(isOwner())loadRoleManager()}
 const rHW=deb(()=>loadHW()),rPolls=deb(()=>loadPolls()),rRep=deb(()=>loadReports());
 document.addEventListener("click",e=>{const t=e.target;let b;
   if(b=t.closest("[data-rep]"))return report("chat",b.dataset.rep);
@@ -986,7 +1050,7 @@ async function botMute(id){const u=U.find(x=>x.id===id);
   const on=isBotMuted(u);
   if(!confirm(on?"Let "+u.name+" use YATIK Bot again?":"Stop "+u.name+" from using YATIK Bot for 24 hours?"))return;
   const until=on?null:new Date(Date.now()+864e5).toISOString();
-  const {error}=await db.from("accounts").update({bot_muted_until:until}).eq("id",id);if(error)return fail("Could not update",error);
+  const {error}=await db.rpc("mod_set_bot_mute",{target:id,until_ts:until});if(error)return fail("Could not update",error);
   await loadAccounts();renderMembers();toast(on?u.name+" can use the bot again":u.name+" was muted from the bot","ok")}
 document.addEventListener("click",e=>{const b=e.target.closest("[data-botmute]");if(b)botMute(b.dataset.botmute)});
 let botHist=[],botBusy=false;
@@ -1060,6 +1124,72 @@ $("#p-block").addEventListener("click",e=>{const b=e.target.closest("[data-unb],
   b.dataset.unb?unblockAcc(b.dataset.unb):unbanIp(b.dataset.unbanip)});
 $('.tab[data-t="block"]').addEventListener("click",()=>loadBlockList());
 
+/* ---------- role manager (owner only) ---------- */
+const PERM_CATS=[
+  {cat:"Chat & Messaging",perms:["chat","dm"]},
+  {cat:"Homework",perms:["homework_view","homework_post"]},
+  {cat:"Polls & Votes",perms:["poll_manage","vote"]},
+  {cat:"Moderation",perms:["moderate"]},
+  {cat:"AI",perms:["bot"]}
+];
+const PERM_LABELS={chat:"Chat in class",dm:"Personal messages",homework_view:"View homework",homework_post:"Post homework",poll_manage:"Create/close/delete polls",moderate:"Moderate (mute/kick/block)",bot:"Use YATIK Bot",vote:"Vote on polls & quizzes"};
+let roleEditName=null;let rolePerms=[];let roleUsers=[];let roleData={roles:[],users:[],audit:[]};
+function loadRoleManager(){rolePerms=[];renderRoleManager()}
+async function renderRoleManager(){
+  if(!isOwner()||!$("#p-role").classList.contains("on"))return;
+  $("#rcount").textContent="Owner — custom roles + permissions";
+  const box=$("#roleperms");
+  if(roleEditName){
+    const r=roleData.roles.find(x=>x.name===roleEditName);
+    const cur=new Set(rolePerms.map(x=>x.p));
+    box.innerHTML=`<div style="margin-bottom:.6rem"><b>Editing: ${esc(roleEditName)}</b><span class="sub" style="margin-left:.4rem">Select permissions for this role</span></div>`+
+      PERM_CATS.map(c=>`<div style="margin:.35rem 0"><span class="lbl" style="margin:0 0 .2rem">${c.cat}</span>${c.perms.map(p=>`<label style="display:flex;align-items:center;gap:.4rem;margin:.1rem 0"><input type="checkbox" data-perm="${p}"${cur.has(p)?" checked":""}>${esc(PERM_LABELS[p])}</label>`).join("")}</div>`).join("");
+    box.querySelectorAll("input").forEach(i=>{i.onclick=e=>{const p=i.dataset.perm;if(i.checked){if(!rolePerms.some(x=>x.p===p))rolePerms.push({p,label:PERM_LABELS[p]})}else{rolePerms=rolePerms.filter(x=>x.p!==p)}}});
+    $("#rolesave").onclick=async()=>{
+      const perms=rolePerms.map(x=>x.p);if(perms.length<1)return toast("Pick at least one permission.","err");
+      const {error}=await db.rpc("admin_edit_role",{p_name:roleEditName,p_perms:perms});if(error)return fail("Edit role failed",error);
+      roleEditName=null;rolePerms=[];box.innerHTML="";toast("Role permissions updated","ok");renderRoleManager()}
+    $("#rolecancel").onclick=()=>{roleEditName=null;rolePerms=[];box.innerHTML="";renderRoleManager()}
+  }else{
+    box.innerHTML=PERM_CATS.map(c=>`<div style="margin:.35rem 0"><span class="lbl" style="margin:0 0 .2rem">${c.cat}</span>${c.perms.map(p=>`<label style="display:flex;align-items:center;gap:.4rem;margin:.1rem 0"><input type="checkbox" data-perm="${p}"> ${esc(PERM_LABELS[p])}</label>`).join("")}</div>`).join("");
+    box.querySelectorAll("input").forEach(i=>{i.onclick=e=>{const p=i.dataset.perm;if(i.checked){if(!rolePerms.some(x=>x.p===p))rolePerms.push({p,label:PERM_LABELS[p]})}else{rolePerms=rolePerms.filter(x=>x.p!==p)}}});
+    $("#rolesave").onclick=async()=>{
+      const name=$("#rolename").value.trim();if(!name)return toast("Enter a role name.","err");
+      const perms=rolePerms.map(x=>x.p);if(perms.length<1)return toast("Pick at least one permission.","err");
+      const {error}=await db.rpc("admin_create_role",{p_name:name,p_perms:perms});if(error)return fail("Create role failed",error);
+      $("#rolename").value="";rolePerms=[];box.innerHTML="";toast("Role saved","ok");renderRoleManager()}
+    $("#rolecancel").onclick=()=>{$("#rolename").value="";rolePerms=[];box.innerHTML=""}
+  }
+  const {data,error}=await db.rpc("role_list");if(error){fail("Role list failed",error);return}
+  roleData=data;const roles=data.roles||[];const users=data.users||[];const audit=data.audit||[];roleUsers=users;
+  $("#rolelist").innerHTML=roles.length?roles.map(r=>{
+    const isBuilt=r.builtin;
+    const editBtn=isBuilt?'':`<button class="ghost" data-editrole="${esc(r.name)}">Edit permissions</button>`;
+    const delBtn=isBuilt?'<span class="sub">locked</span>':`<button class="ghost bad" data-delrole="${esc(r.name)}">Delete role</button>`;
+    return `<div class="card2"><div class="hwtop"><b class="hwt">${esc(r.name)}${isBuilt?' <span class="badge" style="background:var(--bad);color:#fff">Built-in</span>':''}</b><span class="sub" style="margin:0">${r.in_use} member${r.in_use===1?"":"s"}${isBuilt?' · locked':' · custom'}${r.created_by?" · created by "+esc(r.created_by):""}</span></div><div class="perm">${(r.permissions||[]).map(p=>esc(p)).join(", ")||"none"}</div><div class="foot">${editBtn}${delBtn}</div></div>`;
+  }).join(""):'<div class="empty">No custom roles yet.</div>';
+  const q=($("#roleuserq").value||"").toLowerCase();const flt=users.filter(u=>u.name.toLowerCase().includes(q));
+  $("#roleusers").innerHTML=flt.length?flt.map(u=>{
+    const chips=roles.map(r=>`<button class="chip${r.name===u.role?' on':''}" data-assign="${esc(u.id)}" data-role="${esc(r.name)}" title="Give ${esc(u.name)} the role ${esc(r.name)}">${esc(r.name)}</button>`).join("");
+    return `<div class="card2"><div class="hwtop"><b class="hwt">${esc(u.name)}</b>${badge(u.role,u.id===OWNER_ID)}<span class="badge" style="background:var(--c);color:#07153a">${esc(u.class)}</span>${u.id===OWNER_ID?' <span class="badge Owner">Owner</span>':""}${u.blocked_until&&new Date(u.blocked_until)>new Date()?' <span class="badge" style="background:var(--bad);color:#fff">Blocked</span>':""}<span class="sub" style="margin-left:.4rem">Current: ${esc(u.role)}</span></div><div class="foot">${chips}</div></div>`;
+  }).join(""):'<div class="empty">No members found.</div>';
+  $("#roleaudit").innerHTML=audit.length?audit.map(x=>`<div class="sub" style="margin:.2rem 0;font-size:.78rem">${time(x.at)} · ${esc(x.actor||"?")} ${x.action}${x.old_role!==null?" · "+esc(x.old_role)+" → "+esc(x.new_role):""}${x.target?" on "+esc(x.target):""}</div>`).join(""):'<div class="empty">No audit entries yet.</div>'}
+async function assignRole(target,role){if(!confirm(`Give "${role}" role to this member?`))return;const {error}=await db.rpc("admin_set_role",{target,new_role:role});if(error)return fail("Assign role failed",error);toast("Role updated","ok");renderRoleManager()}
+$("#roleusers").addEventListener("click",e=>{const b=e.target.closest("[data-assign]");if(b)assignRole(b.dataset.assign,b.dataset.role)});
+$("#rolelist").addEventListener("click",async e=>{
+  const b=e.target.closest("[data-delrole],[data-editrole]");
+  if(!b)return;
+  if(b.dataset.delrole){
+    if(!confirm(`Delete role "${b.dataset.delrole}"? Members with this role become Student.`))return;
+    const {error}=await db.rpc("admin_delete_role",{p_name:b.dataset.delrole});if(error)return fail("Delete role failed",error);toast("Role deleted","ok");renderRoleManager();
+  }else if(b.dataset.editrole){
+    roleEditName=b.dataset.editrole;{const rr=roleData.roles.find(x=>x.name===roleEditName);rolePerms=((rr&&rr.permissions)||[]).map(p=>({p,label:PERM_LABELS[p]}))}renderRoleManager();
+  }
+});
+$("#roleref").onclick=()=>{$("#roleuserq").value="";renderRoleManager()}
+$("#roleuserq").addEventListener("input",renderRoleManager);
+$('.tab[data-t="role"]').addEventListener("click",()=>{if(!isOwner())return toast("Owner only.","err");renderRoleManager()});
+
 /* debug / admin */
 const banStr=u=>!u.blocked_until?"":forever(u)?"forever":u.blocked_until;
 const lineOf=(u,o={})=>JSON.stringify([u.name,u.class,o.role??u.role,(o.admin??u.is_admin)?1:0,u.salt,u.hash,o.ban??banStr(u)])+",";
@@ -1081,17 +1211,15 @@ function helper(title,u,line,old){
 $("#ulist").onclick=async e=>{
   const g=a=>{const el=e.target.closest("["+a+"]");return el&&U.find(x=>x.id===el.getAttribute(a))};
   let u;
-  /* accounts made on the site are updated directly; ROSTER accounts get a line to paste */
-  const upd=async(f,t,line)=>{if(!u.db)return helper(t,u,line);
-    const {error}=await db.from("accounts").update(f).eq("id",u.id);if(error)return fail("Update failed",error);
-    await loadAccounts();renderAdmin();renderMembers();toast("Done","ok")};
+  /* accounts sirf server RPCs se badalte hain; ROSTER accounts (legacy) ke liye line paste hoti hai */
   if(u=g("data-blk")){
     const d=prompt(`Block ${u.name}.\nHow many days? Enter 0 to block permanently.`,"7");if(d===null)return;
     const n=Number(d);if(d.trim()===""||!Number.isFinite(n)||n<0)return toast("Enter a number of days (0 = permanent).","err");
     const iso=n===0?"9999-12-31T00:00:00Z":new Date(Date.now()+n*864e5).toISOString();
     if(!u.db)return helper(n===0?"Block permanently":`Block for ${n} day(s)`,u,lineOf(u,{ban:n===0?"forever":iso}));
     const why=prompt("Reason for blocking "+u.name+"? (optional, shown to the student)","");if(why===null)return;
-    const {error}=await db.rpc("admin_block",{target:u.id,until_ts:iso,why,ban_ip:true});if(error)return fail("Block failed",error);
+    const banIp=confirm("Is account ke network IP ko bhi ban karein?\n\nOK = IP bhi ban (shared school WiFi par dusre students ka naya signup bhi block ho sakta hai)\nCancel = sirf account block karein (recommended)");
+    const {error}=await db.rpc("admin_block",{target:u.id,until_ts:iso,why,ban_ip:banIp});if(error)return fail("Block failed",error);
     await loadAccounts();renderAdmin();renderMembers();loadBlockList();toast(n===0?"Blocked permanently":`Blocked for ${n} day(s)`,"ok")}
   else if(u=g("data-unb")){
     if(!u.db)return helper("Unblock",u,lineOf(u,{ban:""}));
@@ -1104,7 +1232,7 @@ $("#ulist").onclick=async e=>{
   else if(u=g("data-rem")){
     if(!u.db)return helper("Delete account (permanent)",u,"",lineOf(u));
     if(!confirm("Delete the account of "+u.name+"? This cannot be undone."))return;
-    const {error}=await db.from("accounts").delete().eq("id",u.id);if(error)return fail("Delete failed",error);
+    const {error}=await db.rpc("admin_delete_account",{target:u.id});if(error)return fail("Delete failed",error);
     await loadAccounts();renderAdmin();renderMembers();toast("Account deleted","ok")}};
 $("#clear").onclick=async()=>{if(!confirm("Delete ALL messages and files of class "+active+"? This cannot be undone."))return;
   try{const paths=msgs.filter(m=>m.file_path).map(m=>m.file_path);if(paths.length){const r=await db.storage.from(BUCKET).remove(paths);if(r.error)throw r.error}
