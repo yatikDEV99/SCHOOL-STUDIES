@@ -347,6 +347,14 @@ input[type=text]:focus,input[type=password]:focus,.frm input:focus,.frm textarea
 @keyframes riseIn{from{opacity:0;transform:translateY(24px) scale(.97)}}
 .toast{border-radius:16px;backdrop-filter:blur(16px)}
 @media (prefers-reduced-motion:reduce){.aurora i,.empty,.pane.on,.msg.new{animation:none!important}}
+/* meetings: fast mode (no heavy blur / animated background while in a call) */
+body.inmeet .aurora i,body.inmeet .neb,body.inmeet .neb2{animation:none!important}
+body.inmeet .aurora{display:none}
+body.inmeet .glass,body.inmeet .toast{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+body.inmeet #p-meet *{transition:none!important}
+body.inmeet #p-meet .pane,body.inmeet #p-meet.pane.on{animation:none!important}
+body.inmeet #p-meet .btn::after{display:none}
+#p-meet button{touch-action:manipulation}
 /* meetings */
 #mtroom{flex:1;min-height:0;overflow:auto;padding:.8rem}
 .mtgrid{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:.8rem;align-items:start}
@@ -670,7 +678,7 @@ function draw(t,k){
   for(const p of P){p.y+=p.v*k;p.x+=Math.sin(t*.0006+p.p)*.7*k;if(p.y>h+20){p.y=-20;p.x=R()*w}if(p.x>w+20)p.x=-20;if(p.x<-20)p.x=w+20;
     const tw=.75+.25*Math.sin(t*.0025+p.p);
     x.save();x.translate(p.x,p.y);x.rotate(t*.0004+p.p);x.globalAlpha=.85*tw;x.drawImage(petal,-p.s/2*tw,-p.s/2*tw,p.s*tw,p.s*tw);x.restore()}}
-function loop(ts){raf=requestAnimationFrame(loop);const d=ts-last;if(d<(weak?41:31))return;slow=d>55&&d<500?slow+1:Math.max(0,slow-1);if(slow>40){slow=0;S.length=Math.ceil(S.length*.7);P.length=Math.ceil(P.length*.7)}last=ts;draw(ts,Math.min(d,60)/16.7)}
+function loop(ts){raf=requestAnimationFrame(loop);if(document.body.classList.contains("inmeet"))return;const d=ts-last;if(d<(weak?41:31))return;slow=d>55&&d<500?slow+1:Math.max(0,slow-1);if(slow>40){slow=0;S.length=Math.ceil(S.length*.7);P.length=Math.ceil(P.length*.7)}last=ts;draw(ts,Math.min(d,60)/16.7)}
 function go(){cancelAnimationFrame(raf);if(!rm&&!document.hidden)raf=requestAnimationFrame(loop)}
 addEventListener("resize",()=>{clearTimeout(rt);rt=setTimeout(()=>{if(Math.max(innerWidth,320)!==w||Math.abs(Math.max(innerHeight,480)-h)>150)build()},200)});
 document.addEventListener("visibilitychange",go);build();go()})();
@@ -1520,13 +1528,13 @@ async function mtJoin(id){
     const {data:ch}=await db.from("meeting_chat").select("*").eq("meeting_id",id).order("id",{ascending:false}).limit(100);
     (ch||[]).reverse().forEach(mtAddChat)});
   await step("raised hands",async()=>{await mtLoadHands();mtControls();mtPeople()});
-  mtPoll=setInterval(()=>{mtLoadHands().catch(()=>{})},6000);
+  mtPoll=setInterval(()=>{mtLoadHands().catch(()=>{})},15000);
   await step("remote video",async()=>{room.remoteParticipants.forEach(p=>p.trackPublications.forEach(pub=>{if(pub.isSubscribed&&pub.track)mtAttach(pub.track,pub,p,false)}))});
   if(mtIsHost){
     await step("camera",async()=>{await room.localParticipant.setCameraEnabled(true)});
     await step("microphone",async()=>{await room.localParticipant.setMicrophoneEnabled(true)})}
   mtControls()}
-function mtShow(on){$("#mtlobby").hidden=on;$("#mtroom").hidden=!on;if(!on)mtLoad()}
+function mtShow(on){document.body.classList.toggle("inmeet",!!on);$("#mtlobby").hidden=on;$("#mtroom").hidden=!on;if(!on)mtLoad()}
 async function mtPermChanged(){
   if(!mtRoom||mtIsHost){mtControls();return}
   if(mtCanPub()){toast("🎤 You can speak now!","ok");try{await mtRoom.localParticipant.setMicrophoneEnabled(true)}catch(_){toast("Microphone not available.","err")}}
@@ -1545,17 +1553,20 @@ document.addEventListener("click",async e=>{
   if(b=e.target.closest("[data-mtend]")){if(!confirm("End this meeting for everyone?"))return;
     const {error}=await db.rpc("end_meeting",{p_id:b.dataset.mtend});if(error)return fail("Could not end meeting",error);
     if(mtCur&&mtCur.id===b.dataset.mtend)mtLeave();return mtLoad()}
-  if(b=e.target.closest("[data-mtgrant]")){const id=b.dataset.mtgrant;b.disabled=true;
-    if(await mtHost("grant",id))await db.rpc("clear_hand",{p_id:mtCur.id,p_user:id});return mtLoadHands()}
-  if(b=e.target.closest("[data-mtrevoke]")){await mtHost("revoke",b.dataset.mtrevoke);return mtPeople()}
-  if(b=e.target.closest("[data-mtlower]")){await db.rpc("clear_hand",{p_id:mtCur.id,p_user:b.dataset.mtlower});return mtLoadHands()}
-  if(b=e.target.closest("[data-mtc]")&&mtRoom){const lp=mtRoom.localParticipant,k=b.dataset.mtc;
+  if(b=e.target.closest("[data-mtgrant]")){const id=b.dataset.mtgrant;b.disabled=true;b.textContent="…";
+    mtHands=mtHands.filter(h=>h.user_id!==id);
+    if(await mtHost("grant",id))db.rpc("clear_hand",{p_id:mtCur.id,p_user:id}).then(mtLoadHands);else mtLoadHands();return}
+  if(b=e.target.closest("[data-mtrevoke]")){b.disabled=true;b.textContent="…";mtHost("revoke",b.dataset.mtrevoke).then(mtPeople);return}
+  if(b=e.target.closest("[data-mtlower]")){const id=b.dataset.mtlower;mtHands=mtHands.filter(h=>h.user_id!==id);mtPeople();db.rpc("clear_hand",{p_id:mtCur.id,p_user:id}).then(mtLoadHands);return}
+  if((b=e.target.closest("[data-mtc]"))&&mtRoom){const lp=mtRoom.localParticipant,k=b.dataset.mtc;
     try{
-      if(k==="mic")await lp.setMicrophoneEnabled(!lp.isMicrophoneEnabled);
-      else if(k==="cam")await lp.setCameraEnabled(!lp.isCameraEnabled);
-      else if(k==="screen")await lp.setScreenShareEnabled(!lp.isScreenShareEnabled);
+      if(k==="mic"){b.textContent="…";await lp.setMicrophoneEnabled(!lp.isMicrophoneEnabled)}
+      else if(k==="cam"){b.textContent="…";await lp.setCameraEnabled(!lp.isCameraEnabled)}
+      else if(k==="screen"){b.textContent="…";await lp.setScreenShareEnabled(!lp.isScreenShareEnabled)}
       else if(k==="hand"){const up=mtHands.some(h=>h.user_id===me.id);
-        const {error}=await db.rpc("raise_hand",{p_id:mtCur.id,p_up:!up});if(error)return fail("Could not raise hand",error);await mtLoadHands();return}
+        if(up)mtHands=mtHands.filter(h=>h.user_id!==me.id);else mtHands.push({user_id:me.id,user_name:me.name,raised_at:new Date().toISOString()});
+        mtControls();
+        db.rpc("raise_hand",{p_id:mtCur.id,p_up:!up}).then(({error})=>{if(error){fail("Could not raise hand",error);mtLoadHands()}});return}
       else if(k==="leave")return mtLeave();
       else if(k==="end"){if(!confirm("End this meeting for everyone?"))return;
         const {error}=await db.rpc("end_meeting",{p_id:mtCur.id});if(error)return fail("Could not end meeting",error);return mtLeave()}
