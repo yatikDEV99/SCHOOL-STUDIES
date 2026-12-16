@@ -514,7 +514,7 @@ body.inmeet #p-meet .btn::after{display:none}
         <div class="frm" id="mthostbox" hidden>
           <b>Start a meeting</b>
           <input id="mttitle" type="text" placeholder="Meeting title, e.g. Maths doubt class" maxlength="80" autocomplete="off">
-          <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap"><select id="mtcls"><option>6A</option><option>6B</option></select><button class="btn" id="mtstart">🔴 Start meeting</button></div>
+          <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap"><select id="mtcls"><option value="6A">6A</option><option value="6B">6B</option><option value="both">Both classes</option></select><button class="btn" id="mtstart">🔴 Start meeting</button></div>
         </div>
         <div id="mtlist"></div>
       </div>
@@ -1440,7 +1440,7 @@ async function mtLoad(){
   const {data,error}=await db.from("meetings").select("*").eq("status","live").order("created_at",{ascending:false});
   if(error){$("#mtlist").innerHTML='<div class="empty">Meetings are not set up yet.<br><span class="sub">The owner needs to run meetings.sql in Supabase. ('+esc(error.message||"error")+')</span></div>';return}
   mtList=data||[];
-  $("#mtlist").innerHTML=mtList.length?mtList.map(m=>`<div class="card2"><div class="hwtop"><b class="hwt">🔴 ${esc(m.title)}</b><span class="badge" style="background:var(--c);color:#07153a">${esc(m.class)}</span></div><div class="sub" style="margin:.2rem 0 .5rem">Hosted by ${esc(m.host_name)} · started ${time(m.created_at)}</div><div class="foot"><button class="btn" data-mtjoin="${m.id}">${mtCur&&mtCur.id===m.id?"Back to meeting":"Join meeting"}</button>${isOwner()||(isMod()&&m.host_id===me.id)?`<button class="ghost bad" data-mtend="${m.id}">End</button>`:""}</div></div>`).join(""):'<div class="empty">No live meeting right now.</div>'}
+  $("#mtlist").innerHTML=mtList.length?mtList.map(m=>`<div class="card2"><div class="hwtop"><b class="hwt">🔴 ${esc(m.title)}</b><span class="badge" style="background:var(--c);color:#07153a">${m.class==="both"?"6A + 6B":esc(m.class)}</span></div><div class="sub" style="margin:.2rem 0 .5rem">Hosted by ${esc(m.host_name)} · started ${time(m.created_at)}</div><div class="foot"><button class="btn" data-mtjoin="${m.id}">${mtCur&&mtCur.id===m.id?"Back to meeting":"Join meeting"}</button>${isOwner()||(isMod()&&m.host_id===me.id)?`<button class="ghost bad" data-mtend="${m.id}">End</button>`:""}</div></div>`).join(""):'<div class="empty">No live meeting right now.</div>'}
 $("#mtstart").onclick=async()=>{
   const title=$("#mttitle").value.trim();if(title.length<3)return toast("Give the meeting a title.","err");
   $("#mtstart").disabled=true;
@@ -1473,7 +1473,7 @@ function mtControls(){
   else if(!can){const up=mtHands.some(h=>h.user_id===me.id);b.push(`<button class="btn" data-mtc="hand">${up?"✋ Lower hand":"✋ Raise hand"}</button>`)}
   b.push(`<button class="ghost" data-mtc="leave">Leave</button>`);
   if(mtIsHost)b.push(`<button class="ghost bad" data-mtc="end">End meeting</button>`);
-  $("#mtbar").innerHTML=b.join("")}
+  const h=b.join(""),bar=$("#mtbar");if(bar._h!==h||!bar.children.length){bar._h=h;bar.innerHTML=h}}
 function mtPeople(){
   const box=$("#mtpeople");if(!mtIsHost||!mtRoom){box.hidden=true;return}box.hidden=false;
   const here=new Set([...mtRoom.remoteParticipants.values()].map(p=>p.identity));
@@ -1559,12 +1559,12 @@ document.addEventListener("click",async e=>{
     if(await mtHost("grant",id))db.rpc("clear_hand",{p_id:mtCur.id,p_user:id}).then(mtLoadHands);else mtLoadHands();return}
   if(b=e.target.closest("[data-mtrevoke]")){b.disabled=true;b.textContent="…";mtHost("revoke",b.dataset.mtrevoke).then(mtPeople);return}
   if(b=e.target.closest("[data-mtlower]")){const id=b.dataset.mtlower;mtHands=mtHands.filter(h=>h.user_id!==id);mtPeople();db.rpc("clear_hand",{p_id:mtCur.id,p_user:id}).then(mtLoadHands);return}
-  if((b=e.target.closest("[data-mtc]"))&&mtRoom){const lp=mtRoom.localParticipant,k=b.dataset.mtc;
+  if((b=e.target.closest("[data-mtc]"))&&mtRoom){const lp=mtRoom.localParticipant,k=b.dataset.mtc;$("#mtbar")._h=null;
     try{
       if(k==="mic"){b.textContent="…";await lp.setMicrophoneEnabled(!lp.isMicrophoneEnabled)}
       else if(k==="cam"){b.textContent="…";await lp.setCameraEnabled(!lp.isCameraEnabled)}
       else if(k==="screen"){b.textContent="…";await lp.setScreenShareEnabled(!lp.isScreenShareEnabled)}
-      else if(k==="hand"){const up=mtHands.some(h=>h.user_id===me.id);
+      else if(k==="hand"){const up=mtHands.some(h=>h.user_id===me.id);toast("Raise hand v2: click mila","ok");
         if(up)mtHands=mtHands.filter(h=>h.user_id!==me.id);else mtHands.push({user_id:me.id,user_name:me.name,raised_at:new Date().toISOString()});
         mtControls();
         db.rpc("raise_hand",{p_id:mtCur.id,p_up:!up}).then(({error})=>{if(error)fail("Could not raise hand",error);else toast(up?"Hand lowered":"✋ Hand raised","ok");mtLoadHands()});return}
