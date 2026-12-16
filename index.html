@@ -1428,9 +1428,10 @@ if("serviceWorker" in navigator){
 let mtRoom=null,mtCur=null,mtChan=null,mtHands=[],mtChatIds=new Set(),mtIsHost=false,mtList=[],mtPoll=null;
 const mtErr=async e=>{let m=e?.message||"Something went wrong";try{m=(await e.context.json()).error||m}catch(_){}return m};
 async function mtLoad(){
-  const {data,error}=await db.from("meetings").select("*").eq("status","live").order("created_at",{ascending:false});
-  if(error)return;mtList=data||[];
   $("#mthostbox").hidden=!isMod();
+  const {data,error}=await db.from("meetings").select("*").eq("status","live").order("created_at",{ascending:false});
+  if(error){$("#mtlist").innerHTML='<div class="empty">Meetings are not set up yet.<br><span class="sub">The owner needs to run meetings.sql in Supabase. ('+esc(error.message||"error")+')</span></div>';return}
+  mtList=data||[];
   $("#mtlist").innerHTML=mtList.length?mtList.map(m=>`<div class="card2"><div class="hwtop"><b class="hwt">🔴 ${esc(m.title)}</b><span class="badge" style="background:var(--c);color:#07153a">${esc(m.class)}</span></div><div class="sub" style="margin:.2rem 0 .5rem">Hosted by ${esc(m.host_name)} · started ${time(m.created_at)}</div><div class="foot"><button class="btn" data-mtjoin="${m.id}">${mtCur&&mtCur.id===m.id?"Back to meeting":"Join meeting"}</button>${isOwner()||(isMod()&&m.host_id===me.id)?`<button class="ghost bad" data-mtend="${m.id}">End</button>`:""}</div></div>`).join(""):'<div class="empty">No live meeting right now.</div>'}
 $("#mtstart").onclick=async()=>{
   const title=$("#mttitle").value.trim();if(title.length<3)return toast("Give the meeting a title.","err");
@@ -1438,7 +1439,7 @@ $("#mtstart").onclick=async()=>{
   const {data,error}=await db.rpc("create_meeting",{p_title:title,p_class:$("#mtcls").value});
   $("#mtstart").disabled=false;if(error)return fail("Could not start meeting",error);
   $("#mttitle").value="";await mtLoad();mtJoin(data)};
-function mtTile(key,label,cls=""){let t=$("#mtstage").querySelector(`[data-k="${CSS.escape(key)}"]`);
+function mtTile(key,label,cls=""){$("#mtstage").querySelector(".mtwait")?.remove();let t=$("#mtstage").querySelector(`[data-k="${CSS.escape(key)}"]`);
   if(!t){t=document.createElement("div");t.className="mtile "+cls;t.dataset.k=key;t.innerHTML=`<span class="mtname"></span>`;$("#mtstage").append(t)}
   t.querySelector(".mtname").textContent=label;return t}
 function mtAttach(track,pub,part,local){
@@ -1505,19 +1506,25 @@ async function mtJoin(id){
   try{
     await room.connect(data.url,data.token);await room.startAudio();
   }catch(e){mtRoom=null;mtCur=null;return toast("Could not connect: "+(e.message||e),"err")}
-  mtShow(true);$("#mttitle2").textContent=mtCur.title;
-  mtChan=db.channel("meet-"+id)
-   .on("postgres_changes",{event:"INSERT",schema:"public",table:"meeting_chat",filter:"meeting_id=eq."+id},p=>mtAddChat(p.new))
-   .on("postgres_changes",{event:"*",schema:"public",table:"meeting_hands"},()=>mtLoadHands())
-   .on("postgres_changes",{event:"UPDATE",schema:"public",table:"meetings",filter:"id=eq."+id},p=>{if(p.new.status==="ended"){toast("The meeting has ended.","ok");mtLeave()}})
-   .subscribe();
-  const {data:ch}=await db.from("meeting_chat").select("*").eq("meeting_id",id).order("id",{ascending:false}).limit(100);
-  (ch||[]).reverse().forEach(mtAddChat);
-  await mtLoadHands();mtControls();mtPeople();
-  mtPoll=setInterval(mtLoadHands,6000);
-  room.remoteParticipants.forEach(p=>p.trackPublications.forEach(pub=>{if(pub.isSubscribed&&pub.track)mtAttach(pub.track,pub,p,false)}));
-  if(mtIsHost){try{await room.localParticipant.setCameraEnabled(true)}catch(_){toast("Camera not available.","err")}
-    try{await room.localParticipant.setMicrophoneEnabled(true)}catch(_){toast("Microphone not available.","err")}}
+  mtShow(true);$("#mttitle2").textContent=mtCur.title||"Meeting";
+  $("#mtstage").innerHTML='<div class="sub mtwait" style="grid-column:1/-1;padding:1rem">Connected. Waiting for the host\'s video…</div>';
+  mtControls();
+  const step=async(name,fn)=>{try{await fn()}catch(err){console.error("meeting step failed:",name,err);toast("Meeting: "+name+" failed — "+(err?.message||err),"err")}};
+  await step("live updates",async()=>{
+    mtChan=db.channel("meet-"+id)
+     .on("postgres_changes",{event:"INSERT",schema:"public",table:"meeting_chat",filter:"meeting_id=eq."+id},p=>mtAddChat(p.new))
+     .on("postgres_changes",{event:"*",schema:"public",table:"meeting_hands"},()=>mtLoadHands())
+     .on("postgres_changes",{event:"UPDATE",schema:"public",table:"meetings",filter:"id=eq."+id},p=>{if(p.new.status==="ended"){toast("The meeting has ended.","ok");mtLeave()}})
+     .subscribe()});
+  await step("chat history",async()=>{
+    const {data:ch}=await db.from("meeting_chat").select("*").eq("meeting_id",id).order("id",{ascending:false}).limit(100);
+    (ch||[]).reverse().forEach(mtAddChat)});
+  await step("raised hands",async()=>{await mtLoadHands();mtControls();mtPeople()});
+  mtPoll=setInterval(()=>{mtLoadHands().catch(()=>{})},6000);
+  await step("remote video",async()=>{room.remoteParticipants.forEach(p=>p.trackPublications.forEach(pub=>{if(pub.isSubscribed&&pub.track)mtAttach(pub.track,pub,p,false)}))});
+  if(mtIsHost){
+    await step("camera",async()=>{await room.localParticipant.setCameraEnabled(true)});
+    await step("microphone",async()=>{await room.localParticipant.setMicrophoneEnabled(true)})}
   mtControls()}
 function mtShow(on){$("#mtlobby").hidden=on;$("#mtroom").hidden=!on;if(!on)mtLoad()}
 async function mtPermChanged(){
