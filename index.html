@@ -129,6 +129,10 @@ main{display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .msg{max-width:min(620px,88%);padding:.65rem .9rem;border-radius:16px 16px 16px 4px;background:rgba(124,107,255,.16);border:1px solid var(--line);transition:transform .2s,box-shadow .2s;animation:pop .3s}
 .msg:hover{transform:translateY(-2px);box-shadow:0 6px 22px rgba(124,107,255,.3)}
 .msg.mine{align-self:flex-end;background:rgba(255,95,168,.16);border-radius:16px 16px 4px 16px}
+.msg.bot{align-self:flex-start;background:rgba(255,204,128,.12);border-radius:16px 16px 16px 4px;border:1px solid rgba(255,204,128,.35)}
+.typing{display:inline-block;position:relative;height:1.2rem}
+.typing::after{content:"";overflow:hidden;display:inline-block;width:1.2rem;height:1.2rem;position:absolute;left:0;top:0;animation:typingDots 1.4s infinite;animation-timing-function:step-start}
+@keyframes typingDots{0%{content:"."}33%{content:".."}66%{content:"..."}100%{content:"."}}
 @keyframes pop{from{opacity:0;transform:scale(.95)}}
 .meta{font-size:.75rem;color:var(--mut);margin-bottom:.25rem;display:flex;gap:.4rem;align-items:center;flex-wrap:wrap}
 .meta b{color:var(--tx);font-size:.82rem}
@@ -575,7 +579,7 @@ const forever=u=>new Date(u.blocked_until).getFullYear()>=9000;
 const banVal=s=>!s?null:s==="forever"?"9999-12-31T00:00:00Z":(isNaN(new Date(s))?null:new Date(s).toISOString());
 /* accounts from the Supabase "accounts" table (only the owner is an admin) */
 const emailOf=k=>k.replace(/ /g,".").replace("|","_").replace(/'/g,"+")+"@studyspace.app";
-const toU=r=>({id:r.id,slug:r.id.replace(/[^a-z0-9]+/g,"-"),name:r.name,class:r.class,role:r.role,is_admin:r.id===OWNER_ID,blocked_until:r.blocked_until,muted_until:r.muted_until,bot_muted_until:r.bot_muted_until,approved:true,db:true});
+const toU=r=>({id:r.id,slug:r.id.replace(/[^a-z0-9]+/g,"-"),name:r.name,class:r.class,role:r.role,extra_roles:Array.isArray(r.extra_roles)?r.extra_roles:[],is_admin:r.id===OWNER_ID,blocked_until:r.blocked_until,muted_until:r.muted_until,bot_muted_until:r.bot_muted_until,approved:true,db:true});
 /* accounts from the ROSTER above (can be admins) */
 const ROSTER_U=ROSTER.map(r=>({id:keyOf(r[0],r[1]),slug:keyOf(r[0],r[1]).replace(/[^a-z0-9]+/g,"-"),name:r[0],class:r[1],role:r[2],is_admin:!!r[3],salt:r[4],hash:r[5],blocked_until:banVal(r[6]),approved:true}));
 let U=[...ROSTER_U];
@@ -591,10 +595,10 @@ async function hashPw(pw,salt){const k=await crypto.subtle.importKey("raw",enc.e
   return b64(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt,iterations:150000},k,256))}
 
 /* login */
-$$("#login .seg button").forEach(b=>b.onclick=()=>{mode=b.dataset.m;$$("#login .seg button").forEach(x=>x.classList.toggle("on",x===b));
+$$(".seg button").forEach(b=>b.onclick=()=>{mode=b.dataset.m;$$(".seg button").forEach(x=>x.classList.toggle("on",x===b));
   $("#up-only").hidden=mode!=="up";$("#go").textContent=mode==="up"?"Create account":"Log in";
   $("#pw").autocomplete=mode==="up"?"new-password":"current-password";$("#hint").textContent=""});
-$$("#login .seg button[data-m]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.m==="up")ipCheck()}));
+$$(".seg button[data-m]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.m==="up")ipCheck()}));
 $$(".cbtn").forEach(b=>b.onclick=()=>{cls=b.dataset.c;$$(".cbtn").forEach(x=>x.classList.toggle("on",x===b))});
 async function banCheck(k,err){
   if(!/banned/i.test(err?.message||""))return false;
@@ -740,7 +744,12 @@ function render(){
 function renderMembers(){
   const ok=U.filter(u=>!isBlocked(u)&&u.role!=="Visitor"&&(u.class===active||u.role==="Teacher"||u.is_admin));
   $("#mcnt").textContent=ok.length+" members in "+active;$("#pendbox").innerHTML="";
-  $("#mlist").innerHTML=ok.length?ok.map(u=>`<div class="mem"><div class="av">${esc(u.name[0].toUpperCase())}</div><div style="flex:1"><b>${esc(u.name)}</b>${badge(u.role,u.is_admin)}<span class="badge" style="background:var(--c);color:#07153a">${esc(u.class)}</span>${isMuted(u)?'<span class="badge" style="background:var(--bad);color:#fff">🔇 Muted</span>':""}${isMod()&&isBotMuted(u)?'<span class="badge" style="background:var(--bad);color:#fff">🤖 AI muted</span>':""}</div>${u.id!==me.id?`<button class="ghost" data-dmto="${u.id}" title="Personal message">✉️</button>`:""}${isMod()&&u.id!==OWNER_ID&&u.id!==me.id&&(isOwner()||u.role==="Student")?`<button class="ghost" data-mute="${u.id}">${isMuted(u)?"🔊 Unmute":"🔇 Mute"}</button><button class="ghost" data-botmute="${u.id}">${isBotMuted(u)?"🤖 Unmute AI":"🤖 Mute AI"}</button><button class="ghost bad" data-kick="${u.id}">Kick</button>`:""}${u.id===me.id?'<span class="dot" title="You"></span>':""}</div>`).join(""):'<div class="empty">No members yet.</div>'}
+  $("#mlist").innerHTML=ok.length?ok.map(u=>{
+    const extraChips=(u.extra_roles||[]).map(r=>`<span class="badge" style="background:rgba(255,204,128,.14);color:#5c3a00">${esc(r)}</span>`).join("");
+    const canMute=isMod()&&u.id!==OWNER_ID&&u.id!==me.id&&!accountIsPrivilegedLocal(u);
+    return`<div class="mem"><div class="av">${esc(u.name[0].toUpperCase())}</div><div style="flex:1"><b>${esc(u.name)}</b>${badge(u.role,u.is_admin)}${extraChips}<span class="badge" style="background:var(--c);color:#07153a">${esc(u.class)}</span>${isMuted(u)?'<span class="badge" style="background:var(--bad);color:#fff">🔇 Muted</span>':""}${isMod()&&isBotMuted(u)?'<span class="badge" style="background:var(--bad);color:#fff">🤖 AI muted</span>':""}</div>${u.id!==me.id?`<button class="ghost" data-dmto="${u.id}" title="Personal message">✉️</button>`:""}${canMute?`<button class="ghost" data-mute="${u.id}">${isMuted(u)?"🔊 Unmute":"🔇 Mute"}</button><button class="ghost" data-botmute="${u.id}">${isBotMuted(u)?"🤖 Unmute AI":"🤖 Mute AI"}</button><button class="ghost bad" data-kick="${u.id}">Kick</button>`:""}${u.id===me.id?'<span class="dot" title="You"></span>':""}</div>`;
+  }).join(""):'<div class="empty">No members yet.</div>'}
+function accountIsPrivilegedLocal(u){return u.id===OWNER_ID||u.role==='Teacher'||(u.extra_roles||[]).some(r=>modRoleNames.has(r));}
 function renderVisitors(){
   const vs=U.filter(u=>!isBlocked(u)&&u.role==="Visitor");
   $("#vcnt").textContent=vs.length+" visitors";$("#vlist").innerHTML=vs.length?vs.map(u=>`<div class="mem"><div class="av">${esc(u.name[0].toUpperCase())}</div><div style="flex:1"><b>${esc(u.name)}</b><span class="badge Visitor">Visitor</span><span class="badge" style="background:var(--c);color:#07153a">${esc(u.class)}</span></div>${u.id===me.id?'<span class="dot" title="You"></span>':""}</div>`).join(""):'<div class="empty">No visitors yet.</div>'}
@@ -1062,12 +1071,13 @@ function botCtx(){
   const ch=msgs.slice(-20).map(m=>`${m.user_name}: ${(m.content||"(file: "+m.file_name+")").slice(0,150)}`).join("\n")||"none";
   const fl=msgs.filter(m=>m.file_path).slice(-15).map(m=>`- ${m.file_name} (by ${m.user_name})`).join("\n")||"none";
   const mem=U.filter(u=>!isBlocked(u)&&(u.class===vc||u.role==="Teacher"||u.id===OWNER_ID)).slice(0,60).map(u=>`${u.name} (${roleOf(u)}, ${u.class})`).join(", ");
-  return `Today: ${new Date().toDateString()}\nUser: ${me.name}, role: ${roleOf(me)}, class ${me.class}\nRoles on this site: Owner (full control), Teacher (can moderate, post homework and polls), Student.\nClass shown: ${vc}\n\nHOMEWORK:\n${hwl}\n\nPOLLS & QUIZZES (answers hidden):\n${pl}\n\nRECENT CLASS CHAT:\n${ch}\n\nSHARED FILES:\n${fl}\n\nMEMBERS: ${mem}`}
+  return `You are YATIK Bot, the friendly AI helper of StudySpace (Class 6A & 6B hub by YATIK).\nTalk warmly and helpfully like a senior student who knows everything about this site. Use simple Hinglish when it helps.\n\nToday: ${new Date().toDateString()}\nCurrent user: ${me.name}, role: ${roleOf(me)}, class ${me.class}\nClass shown: ${vc}\n\nSITE FEATURES YOU CAN HELP WITH:\n- Live Chat: students post messages and files in their class\n- Shared Files: PDF, Word, PPT, Excel and more (max 50MB)\n- Homework: teachers post subject, title, details, due date\n- Polls & Quiz: teachers create polls/quizzes, students vote; visitors can vote but votes don't count\n- YATIK Bot: you! answer study questions\n- Personal Chat (DM): teachers and owner can view; students chat within class\n- Reports: students can report messages\n- Block List / Role Manager: owner tools\n- Visitors: can use Bot and vote only; no chat, files or DMs; votes not counted\n\nHOMEWORK (class ${vc}):\n${hwl}\n\nPOLLS & QUIZZES (class ${vc}):\n${pl}\n\nRECENT CLASS CHAT:\n${ch}\n\nSHARED FILES:\n${fl}\n\nMEMBERS (class ${vc}):\n${mem}\n\nAnswer the user's question using the info above. Be friendly, clear, and study-focused.`}
 function botDraw(){
   const L=$("#botmsgs");
-  L.innerHTML=botHist.length?botHist.map(m=>`<div class="msg ${m.role==="user"?"mine":""}"><div class="meta"><b>${m.role==="user"?esc(me.name):"🤖 YATIK Bot"}</b></div><div class="txt">${esc(m.text)}</div></div>`).join("")
+  L.innerHTML=botHist.length?botHist.map(m=>`<div class="msg ${m.role==="user"?"mine":"bot"}"><div class="meta"><b>${m.role==="user"?esc(me.name):"🤖 YATIK Bot"}${m.text==="Thinking…"?' <span class="typing"></span>':""}</b></div><div class="txt">${esc(m.text)}</div></div>`).join("")
     :`<div class="empty">🤖 Hi ${esc(me.name.split(" ")[0])}! I'm YATIK Bot.<br><span class="sub">Ask me about homework, quizzes, files, or any school topic.</span></div>`;
-  L.scrollTop=L.scrollHeight}
+  requestAnimationFrame(()=>{L.scrollTop=L.scrollHeight})
+}
 async function botSend(){
   const t=$("#botin").value.trim();if(!t||botBusy)return;
   if(!coolCheck("bot"))return;
@@ -1133,7 +1143,7 @@ const PERM_CATS=[
   {cat:"AI",perms:["bot"]}
 ];
 const PERM_LABELS={chat:"Chat in class",dm:"Personal messages",homework_view:"View homework",homework_post:"Post homework",poll_manage:"Create/close/delete polls",moderate:"Moderate (mute/kick/block)",bot:"Use YATIK Bot",vote:"Vote on polls & quizzes"};
-let roleEditName=null;let rolePerms=[];let roleUsers=[];let roleData={roles:[],users:[],audit:[]};
+let roleEditName=null;let rolePerms=[];let roleUsers=[];let modRoleNames=new Set(['Teacher']);let roleData={roles:[],users:[],audit:[]};
 function loadRoleManager(){rolePerms=[];renderRoleManager()}
 async function renderRoleManager(){
   if(!isOwner()||!$("#p-role").classList.contains("on"))return;
@@ -1162,6 +1172,8 @@ async function renderRoleManager(){
   }
   const {data,error}=await db.rpc("role_list");if(error){fail("Role list failed",error);return}
   roleData=data;const roles=data.roles||[];const users=data.users||[];const audit=data.audit||[];roleUsers=users;
+  modRoleNames=new Set(['Teacher']);
+  roles.forEach(r=>{if(Array.isArray(r.permissions)&&r.permissions.includes('moderate'))modRoleNames.add(r.name);});
   $("#rolelist").innerHTML=roles.length?roles.map(r=>{
     const isBuilt=r.builtin;
     const editBtn=isBuilt?'':`<button class="ghost" data-editrole="${esc(r.name)}">Edit permissions</button>`;
@@ -1170,20 +1182,40 @@ async function renderRoleManager(){
   }).join(""):'<div class="empty">No custom roles yet.</div>';
   const q=($("#roleuserq").value||"").toLowerCase();const flt=users.filter(u=>u.name.toLowerCase().includes(q));
   $("#roleusers").innerHTML=flt.length?flt.map(u=>{
-    const chips=roles.map(r=>`<button class="chip${r.name===u.role?' on':''}" data-assign="${esc(u.id)}" data-role="${esc(r.name)}" title="Give ${esc(u.name)} the role ${esc(r.name)}">${esc(r.name)}</button>`).join("");
-    return `<div class="card2"><div class="hwtop"><b class="hwt">${esc(u.name)}</b>${badge(u.role,u.id===OWNER_ID)}<span class="badge" style="background:var(--c);color:#07153a">${esc(u.class)}</span>${u.id===OWNER_ID?' <span class="badge Owner">Owner</span>':""}${u.blocked_until&&new Date(u.blocked_until)>new Date()?' <span class="badge" style="background:var(--bad);color:#fff">Blocked</span>':""}<span class="sub" style="margin-left:.4rem">Current: ${esc(u.role)}</span></div><div class="foot">${chips}</div></div>`;
+    const isOwn=u.id===OWNER_ID;
+    const blocked=u.blocked_until&&new Date(u.blocked_until)>new Date();
+    const primaryChips=roles.map(r=>`<button class="chip${r.name===u.role?' on':''}" data-setprimary="${esc(u.id)}" data-role="${esc(r.name)}" title="Make ${esc(r.name)} the primary role of ${esc(u.name)}">${esc(r.name)}</button>`).join("");
+    const extraChips=(u.extra_roles||[]).map(r=>`<span class="chip" style="background:rgba(255,204,128,.14);color:#5c3a00;border-color:rgba(255,204,128,.5)">${esc(r)}<button class="ghost bad" style="padding:0 .1rem;margin-left:.2rem;font-size:.65rem" data-removeextra="${esc(u.id)}" data-role="${esc(r)}" title="Remove ${esc(r)} from ${esc(u.name)}">✕</button></span>`).join("");
+    const clsOpts=CLASSES.map(c=>`<option value="${c}"${c===u.class?' selected':''}>Class ${c}</option>`).join("");
+    return `<div class="card2"><div class="hwtop" style="flex-wrap:wrap"><b class="hwt">${esc(u.name)}</b>${badge(u.role,isOwn)}<span class="badge" style="background:var(--c);color:#07153a">${esc(u.class)}</span>${isOwn?' <span class="badge Owner">Owner</span>':""}${blocked?' <span class="badge" style="background:var(--bad);color:#fff">Blocked</span>':""}</div>
+    <div class="sub" style="margin:.2rem 0 0;font-size:.78rem">Primary: <span style="font-weight:700">${esc(u.role)}</span>${u.extra_roles&&u.extra_roles.length?' · Extra: '+u.extra_roles.map(r=>esc(r)).join(", "):''}</div>
+    <div style="display:flex;gap:.4rem;flex-wrap:wrap;margin:.35rem 0"><div style="flex:1;min-width:140px">${primaryChips}</div><div style="flex:1;min-width:140px">${extraChips||'<span class="sub" style="font-size:.7rem">No extra roles</span>'}</div></div>
+    <div class="foot" style="display:flex;gap:.4rem;flex-wrap:wrap;align-items:center">
+      <select class="ghost" data-classselect="${esc(u.id)}" style="padding:.35rem .5rem;font-size:.75rem">${clsOpts}</select>
+      <button class="ghost" data-changeclass="${esc(u.id)}" title="Change class">Change class</button>
+      <button class="ghost" data-addextra="${esc(u.id)}" title="Add extra role">+ Add role</button>
+    </div></div>`;
   }).join(""):'<div class="empty">No members found.</div>';
   $("#roleaudit").innerHTML=audit.length?audit.map(x=>`<div class="sub" style="margin:.2rem 0;font-size:.78rem">${time(x.at)} · ${esc(x.actor||"?")} ${x.action}${x.old_role!==null?" · "+esc(x.old_role)+" → "+esc(x.new_role):""}${x.target?" on "+esc(x.target):""}</div>`).join(""):'<div class="empty">No audit entries yet.</div>'}
-async function assignRole(target,role){if(!confirm(`Give "${role}" role to this member?`))return;const {error}=await db.rpc("admin_set_role",{target,new_role:role});if(error)return fail("Assign role failed",error);toast("Role updated","ok");renderRoleManager()}
-$("#roleusers").addEventListener("click",e=>{const b=e.target.closest("[data-assign]");if(b)assignRole(b.dataset.assign,b.dataset.role)});
+$("#roleusers").addEventListener("click",async e=>{
+  const b=e.target.closest("[data-setprimary]");
+  if(b){if(!confirm(`Make "${b.dataset.role}" the primary role of this member?`))return;const {error}=await db.rpc("admin_set_role",{target:b.dataset.setprimary,new_role:b.dataset.role});if(error)return fail("Set primary role failed",error);toast("Primary role updated","ok");renderRoleManager();return}
+  const b2=e.target.closest("[data-addextra]");
+  if(b2){const role=prompt(`Add which extra role to this member?\nAvailable: ${[...roleData.roles.map(r=>r.name),'Student','Teacher','Visitor'].join(", ")}`);if(role===null)return;const {error}=await db.rpc("admin_add_role",{target:b2.dataset.addextra,role_name:role.trim()});if(error)return fail("Add extra role failed",error);toast("Extra role added","ok");renderRoleManager();return}
+  const b3=e.target.closest("[data-removeextra]");
+  if(b3){if(!confirm(`Remove extra role "${b3.dataset.role}"?`))return;const {error}=await db.rpc("admin_remove_role",{target:b3.dataset.removeextra,role_name:b3.dataset.role});if(error)return fail("Remove extra role failed",error);toast("Extra role removed","ok");renderRoleManager();return}
+  const b4=e.target.closest("[data-changeclass]");
+  if(b4){const sel=$(`[data-classselect="${b4.dataset.changeclass}"]`);if(!sel)return;const newClass=sel.value;if(!confirm(`Change class to ${newClass}?`))return;const {error}=await db.rpc("admin_change_class",{target:b4.dataset.changeclass,new_class:newClass});if(error)return fail("Change class failed",error);toast("Class changed to "+newClass,"ok");renderRoleManager();return}
+});
 $("#rolelist").addEventListener("click",async e=>{
   const b=e.target.closest("[data-delrole],[data-editrole]");
   if(!b)return;
   if(b.dataset.delrole){
-    if(!confirm(`Delete role "${b.dataset.delrole}"? Members with this role become Student.`))return;
+    if(!confirm(`Delete role "${b.dataset.delrole}"? Members with this role become Student."`))return;
     const {error}=await db.rpc("admin_delete_role",{p_name:b.dataset.delrole});if(error)return fail("Delete role failed",error);toast("Role deleted","ok");renderRoleManager();
   }else if(b.dataset.editrole){
-    roleEditName=b.dataset.editrole;{const rr=roleData.roles.find(x=>x.name===roleEditName);rolePerms=((rr&&rr.permissions)||[]).map(p=>({p,label:PERM_LABELS[p]}))}renderRoleManager();
+    const rr=roleData.roles.find(x=>x.name===b.dataset.editrole);
+    roleEditName=b.dataset.editrole;rolePerms=((rr&&rr.permissions)||[]).map(p=>({p,label:PERM_LABELS[p]}));renderRoleManager();
   }
 });
 $("#roleref").onclick=()=>{$("#roleuserq").value="";renderRoleManager()}
